@@ -3,6 +3,8 @@ import { TabBar } from './components/TabBar.tsx';
 import { ComparePage } from './pages/ComparePage.tsx';
 import { ComingSoonPage } from './pages/ComingSoonPage.tsx';
 import { FilamentPage } from './pages/FilamentPage.tsx';
+import { ModelPage } from './pages/ModelPage.tsx';
+import { ModelsPage } from './pages/ModelsPage.tsx';
 import { NotFoundPage } from './pages/NotFoundPage.tsx';
 import { SlicePage } from './pages/SlicePage.tsx';
 import { TimelinePage } from './pages/TimelinePage.tsx';
@@ -20,9 +22,9 @@ function Page({ route }: { route: Route }) {
     case 'print':
       return <ComingSoonPage title="Impresión" back="/" />;
     case 'models':
-      return <ComingSoonPage title="Modelos" back="/" />;
+      return <ModelsPage />;
     case 'model':
-      return <ComingSoonPage title="Modelo" back="/modelos" />;
+      return <ModelPage key={route.id} id={route.id} />;
     case 'seriesList':
       return <ComingSoonPage title="Series" back="/" />;
     case 'series':
