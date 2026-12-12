@@ -142,6 +142,16 @@ describe('library scanner', () => {
     expect(await lib.scanner.scan()).toMatchObject({ newSlices: 1, pending: 0, hashed: 1 });
   });
 
+  it('indexes a file on sight when it was last modified longer ago than STABLE_SECONDS', async () => {
+    const now = Date.parse('2026-12-12T01:00:00Z');
+    lib.cleanup();
+    lib = makeLibrary({ stableSeconds: 60, now: () => now });
+    lib.write('31.04_Impresiones/viejo.gcode', gcode({ salt: 'old' }));
+    const old = new Date('2026-11-14T12:00:00Z');
+    utimesSync(join(lib.root, '31.04_Impresiones/viejo.gcode'), old, old);
+    expect(await lib.scanner.scan()).toMatchObject({ newSlices: 1, pending: 0, hashed: 1 });
+  });
+
   it('does not flag anything missing when the library looks empty, as an unmounted share would', async () => {
     lib.write('31.04_Impresiones/x.gcode', gcode());
     await lib.scanner.scan();
