@@ -5,7 +5,7 @@ import { fileStem } from './fileStem.ts';
 import type { LinkCandidate } from './LinkCandidate.ts';
 import type { LinkTarget } from './LinkTarget.ts';
 import { nameTokens, normalizeName } from './normalizeName.ts';
-import { stripSlicerSuffix } from './stripSlicerSuffix.ts';
+import { stripLegacyPrefix, stripSlicerSuffix } from './stripSlicerSuffix.ts';
 
 const MIN_PREFIX_LENGTH = 4;
 const MIN_FOLDER_SCORE = 0.6;
@@ -36,6 +36,11 @@ function byObject(target: LinkTarget, candidates: LinkCandidate[]): AutoLink | n
 
 function byFileName(target: LinkTarget, candidates: LinkCandidate[]): AutoLink | null {
   const stem = stripSlicerSuffix(fileStem(target.path));
+  const legacy = stripLegacyPrefix(stem);
+  return matchFileName(stem, candidates) ?? (legacy !== stem ? matchFileName(legacy, candidates) : null);
+}
+
+function matchFileName(stem: string, candidates: LinkCandidate[]): AutoLink | null {
   const wanted = normalizeName(stem);
   if (!wanted) return null;
   const matches = candidates.flatMap((candidate) => {
