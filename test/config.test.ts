@@ -16,6 +16,7 @@ describe('loadConfig', () => {
       immichApiKey: null,
       immichPublicUrl: null,
       immichAlbum: 'Impresiones 3D',
+      immichAlbumDisabled: false,
       fileBrowserBaseUrl: null,
       ntfyUrl: null,
       ntfyTopic: null,
@@ -35,6 +36,7 @@ describe('loadConfig', () => {
       STABLE_SECONDS: '0',
       IMMICH_URL: 'http://immich:2283',
       IMMICH_API_KEY: 'k',
+      IMMICH_ALBUM_DISABLED: '1',
     });
     expect(config).toMatchObject({
       dbPath: '/tmp/x/printlog.db',
@@ -42,6 +44,7 @@ describe('loadConfig', () => {
       folderModelDirs: ['31.02_Print_Ready'],
       stableSeconds: 0,
       immichPublicUrl: 'http://immich:2283',
+      immichAlbumDisabled: true,
     });
     expect(() => loadConfig({ STABLE_SECONDS: 'nunca' })).toThrow('STABLE_SECONDS');
   });

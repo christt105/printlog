@@ -22,4 +22,8 @@ export const ICONS = {
   file: 'M6 3h8l5 5v13H6zM14 3v5h5',
   wrench: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z',
   nozzle: 'M12 2v4M7 6h10v5h-3l-2 3-2-3H7zM5 18h14M8 22h8',
+  camera: 'M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7z',
+  upload: 'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
 };

@@ -35,6 +35,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     immichApiKey: text(env.IMMICH_API_KEY),
     immichPublicUrl: text(env.IMMICH_PUBLIC_URL) ?? immichUrl,
     immichAlbum: text(env.IMMICH_ALBUM) ?? 'Impresiones 3D',
+    immichAlbumDisabled: ['1', 'true', 'yes'].includes(text(env.IMMICH_ALBUM_DISABLED)?.toLowerCase() ?? ''),
     fileBrowserBaseUrl: text(env.FILEBROWSER_BASE_URL),
     ntfyUrl: text(env.NTFY_URL),
     ntfyTopic: text(env.NTFY_TOPIC),

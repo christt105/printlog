@@ -1,5 +1,5 @@
 import type { Hono } from 'hono';
-import type { ImmichAsset } from '../immich/ImmichAsset.ts';
+import type { ImmichAsset } from '../../shared/types/ImmichAsset.ts';
 import type { PhotoUploadResult } from '../../shared/types/PhotoUploadResult.ts';
 import { printPhotoWindow, rankPhotosForWindow, suggestSliceForPhoto } from '../photos/photoWindow.ts';
 import { naiveToMs } from '../photos/naiveLocal.ts';

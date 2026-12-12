@@ -117,6 +117,15 @@ describe('ImmichClient', () => {
     expect(calls[1].url).toContain('/albums/existing/assets');
   });
 
+  it('never calls the album API when albums are disabled', async () => {
+    const calls = mockFetch(() => ({}));
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await new ImmichClient('http://immich:2283', 'k', 'Prueba', true).addToAlbum(['a', 'b']);
+    expect(calls).toHaveLength(0);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('2 fotos'));
+    log.mockRestore();
+  });
+
   it('maps HTTP errors to ImmichError with the API message', async () => {
     mockFetch(() => new Response(JSON.stringify({ message: 'Invalid API key' }), { status: 401 }));
     const error = await client().searchByLocalRange('2026-01-01T00:00:00', '2026-01-02T00:00:00').catch((e) => e);

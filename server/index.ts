@@ -13,7 +13,7 @@ const config = loadConfig();
 const db = new Database(config.dbPath);
 const stores = createStores(db);
 const immich =
-  config.immichUrl && config.immichApiKey ? new ImmichClient(config.immichUrl, config.immichApiKey, config.immichAlbum) : null;
+  config.immichUrl && config.immichApiKey ? new ImmichClient(config.immichUrl, config.immichApiKey, config.immichAlbum, config.immichAlbumDisabled) : null;
 
 const reminders =
   config.ntfyUrl && config.ntfyTopic

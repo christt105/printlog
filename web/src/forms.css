@@ -1,0 +1,503 @@
+/* Forms */
+
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  margin-top: 4px;
+}
+
+.form-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+
+.form-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.form-hint {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.field-error {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.form-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
+textarea.form-input {
+  resize: vertical;
+  line-height: 1.45;
+}
+
+select.form-input {
+  appearance: none;
+  padding-right: 36px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 19px) 50%,
+    calc(100% - 14px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.form-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.form-field.invalid .form-input {
+  border-color: var(--danger);
+}
+
+.form-sub {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.82rem;
+  color: var(--text-2);
+}
+
+.form-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.calibration-fields {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.inline-create {
+  display: flex;
+  gap: 8px;
+}
+
+.inline-create .form-input {
+  flex: 1;
+}
+
+.chip-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip.small {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.86rem;
+}
+
+.chip.toggle {
+  justify-self: start;
+}
+
+.datetime-field {
+  display: grid;
+  gap: 8px;
+}
+
+.rating-input {
+  display: flex;
+  gap: 4px;
+}
+
+.rating-input button {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 1.9rem;
+  line-height: 1;
+  color: var(--surface-2);
+  -webkit-text-stroke: 1px var(--muted);
+}
+
+.rating-input button.on {
+  color: var(--star);
+  -webkit-text-stroke: 0;
+}
+
+.form-slice {
+  align-items: center;
+}
+
+.form-slice .thumb {
+  width: 56px;
+  height: 56px;
+}
+
+.pick.form-pick {
+  width: 100%;
+  min-height: 56px;
+}
+
+.pick.form-pick > svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.pick .swatch {
+  width: 22px;
+  height: 22px;
+  margin: 0 4px;
+}
+
+.form-actions {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  z-index: 9;
+  display: grid;
+  gap: 8px;
+  padding: 16px max(16px, calc(50vw - 344px)) 10px;
+  background: linear-gradient(to bottom, transparent, var(--page) 16px);
+}
+
+.form-actions button.primary {
+  width: 100%;
+  min-height: 52px;
+  font-size: 1rem;
+}
+
+.form-actions.in-sheet {
+  position: sticky;
+  bottom: 0;
+  margin: 16px -16px 0;
+  padding: 16px 16px 4px;
+}
+
+.form > .danger-button {
+  justify-self: start;
+}
+
+.wide-button {
+  width: 100%;
+  margin-top: 16px;
+}
+
+button.fab {
+  padding: 0;
+  border: none;
+}
+
+/* Photo picking */
+
+.photo-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.photo-section .pick-heading {
+  margin: 6px 4px 0;
+}
+
+.photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.photo-grid.loading {
+  min-height: 120px;
+  border-radius: var(--radius);
+  background: var(--thumb);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.photo-tile {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.photo-tile[aria-pressed='true'] {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.photo-time {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 0.76rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.photo-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--on-accent);
+}
+
+.photo-tile[aria-pressed='true'] .photo-check {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.photo-strip {
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 0 16px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.sheet-body .photo-strip {
+  margin: 0;
+  padding: 0 0 2px;
+}
+
+.strip-item {
+  display: grid;
+  flex-shrink: 0;
+  gap: 4px;
+  width: 104px;
+}
+
+.strip-photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--thumb);
+}
+
+.strip-photo.upload {
+  align-content: center;
+  gap: 6px;
+  padding: 8px;
+  font-size: 0.8rem;
+  text-align: center;
+  color: var(--text-2);
+}
+
+.strip-photo.upload.failed {
+  background: var(--danger-wash);
+  color: var(--danger);
+}
+
+.upload-percent {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.upload-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+
+.strip-photo .thumb.fill {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+}
+
+.strip-name {
+  overflow: hidden;
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.strip-tools {
+  display: flex;
+  justify-content: space-between;
+}
+
+.strip-tool {
+  min-width: 44px;
+  min-height: 36px;
+  padding: 0;
+}
+
+.day-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.day-search .form-input {
+  flex: 1;
+  min-width: 160px;
+}
+
+.day-search .photo-grid,
+.day-search .form-hint,
+.day-search .form-error {
+  flex-basis: 100%;
+}
+
+.from-photo {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.from-photo .thumb.fill {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  max-height: 320px;
+  border-radius: var(--radius);
+}
+
+.start-option {
+  min-height: 72px;
+  padding: 12px 14px;
+}
+
+.start-option > svg {
+  color: var(--accent-ink);
+}
+
+.start-option .item-sub {
+  white-space: normal;
+}
+
+.sheet.compact {
+  height: auto;
+  max-height: 88dvh;
+}
+
+.photo-viewer .viewer-links {
+  display: flex;
+  gap: 8px;
+}
+
+/* Print page */
+
+.print-code {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  margin-top: 12px;
+  padding: 14px;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-wash);
+  text-align: center;
+}
+
+.print-code strong {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 2.6rem;
+  letter-spacing: 0.12em;
+  line-height: 1.1;
+  color: var(--accent-ink);
+}
+
+.print-code span {
+  font-size: 0.88rem;
+  color: var(--text-2);
+}
+
+.calibration-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+.calibration-chosen {
+  display: grid;
+  justify-items: end;
+}
+
+.calibration-chosen strong {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3D viewer pages */
+
+.viewer-page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--tabbar-h) - env(safe-area-inset-bottom) - 12px);
+}
+
+.viewer-page > div:last-child {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.viewer-page .viewer {
+  flex: 1;
+  aspect-ratio: auto;
+  min-height: 320px;
+}
+
+main:has(.viewer-page) {
+  padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+}

@@ -26,6 +26,7 @@ The library is scanned at start and then every `SCAN_INTERVAL_SECONDS`. Nothing 
 | `IMMICH_URL`, `IMMICH_API_KEY` | empty | Immich server for print photos. Disabled if either is empty. |
 | `IMMICH_PUBLIC_URL` | `IMMICH_URL` | Base URL used to open a photo in Immich. |
 | `IMMICH_ALBUM` | `Impresiones 3D` | Album that linked and uploaded photos are added to. |
+| `IMMICH_ALBUM_DISABLED` | empty | `1` skips every album call (the album is neither created nor changed), for test servers pointed at a real Immich. |
 | `FILEBROWSER_BASE_URL` | empty | URL that maps to the library root, to open a file's folder in a file browser. |
 | `NTFY_URL`, `NTFY_TOPIC`, `NTFY_TOKEN` | empty | Optional ntfy reminders. |
 | `PUBLIC_URL` | empty | Public base URL of printlog, used as the click target of reminders. |

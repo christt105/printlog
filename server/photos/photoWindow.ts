@@ -1,4 +1,4 @@
-import type { ImmichAsset } from '../immich/ImmichAsset.ts';
+import type { ImmichAsset } from '../../shared/types/ImmichAsset.ts';
 import { addSecondsNaive, naiveToMs } from './naiveLocal.ts';
 import type { TimeWindow } from './TimeWindow.ts';
 import type { SliceTime } from './SliceTime.ts';

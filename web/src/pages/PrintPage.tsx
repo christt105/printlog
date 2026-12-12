@@ -1,16 +1,18 @@
 import { useState } from 'preact/hooks';
 import { dateTimeLabel, formatDuration, localToday } from '../../../shared/dates.ts';
-import { formatGrams, formatNumber } from '../../../shared/format.ts';
-import type { PrintCalibration } from '../../../shared/types/PrintCalibration.ts';
+import { formatGrams } from '../../../shared/format.ts';
 import type { PrintDetail } from '../../../shared/types/PrintDetail.ts';
 import { photoUrl, sliceThumbUrl, useApi, useConfig } from '../api.ts';
+import { AddPhotosSheet } from '../components/AddPhotosSheet.tsx';
 import { Badge } from '../components/Badge.tsx';
+import { CalibrationCard } from '../components/CalibrationCard.tsx';
 import { DefectChips } from '../components/DefectChips.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { LoadState } from '../components/LoadState.tsx';
 import { Markdown } from '../components/Markdown.tsx';
 import { PageHeader } from '../components/PageHeader.tsx';
 import { PhotoViewer } from '../components/PhotoViewer.tsx';
+import { PrintCode } from '../components/PrintCode.tsx';
 import { Rating } from '../components/Rating.tsx';
 import { ResultBadge } from '../components/ResultBadge.tsx';
 import { Section } from '../components/Section.tsx';
@@ -21,18 +23,11 @@ import { Thumb } from '../components/Thumb.tsx';
 import { ICONS } from '../icons.ts';
 import { sliceName } from '../text.ts';
 
-function calibrationText(c: PrintCalibration): string {
-  const unit = c.unit ? ` ${c.unit}` : '';
-  const n = (v: number) => `${formatNumber(v, 3)}${unit}`;
-  const range = c.from !== null && c.to !== null ? `de ${n(c.from)} a ${n(c.to)}` : null;
-  const chosen = c.chosen !== null ? `elegido ${n(c.chosen)}` : null;
-  return [c.parameter, range, chosen].filter(Boolean).join(', ');
-}
-
 export function PrintPage({ id }: { id: number }) {
-  const { data: print, error, reload } = useApi<PrintDetail>(`/api/prints/${id}`);
+  const { data: print, error, reload, mutate } = useApi<PrintDetail>(`/api/prints/${id}`);
   const config = useConfig();
   const [viewing, setViewing] = useState<string | null>(null);
+  const [addingPhotos, setAddingPhotos] = useState(false);
   const today = localToday();
   const edit = (
     <a class="icon-button" href={`#/impresion/${id}/editar`} aria-label="Editar impresión">
@@ -53,6 +48,7 @@ export function PrintPage({ id }: { id: number }) {
   const estimated = print.gramsUsed === null && print.slice?.totalGrams != null;
   const grams = print.gramsUsed ?? print.slice?.totalGrams ?? null;
   const showPhotos = print.photos.length > 0 && config?.immich !== false;
+  const isCalibration = print.calibration !== null || print.slice?.isCalibration === true;
 
   return (
     <>
@@ -61,7 +57,7 @@ export function PrintPage({ id }: { id: number }) {
       {showPhotos ? (
         <div class={`photos count-${Math.min(print.photos.length, 3)}`}>
           {print.photos.map((p) => (
-            <button key={p.assetId} class="photo" onClick={() => setViewing(p.assetId)} aria-label="Ver foto">
+            <button key={p.assetId} type="button" class="photo" onClick={() => setViewing(p.assetId)} aria-label="Ver foto">
               <Thumb sources={[photoUrl(p.assetId)]} cover class="fill" placeholder={ICONS.image} />
             </button>
           ))}
@@ -79,14 +75,31 @@ export function PrintPage({ id }: { id: number }) {
       <div class="badges">
         <ResultBadge result={print.result} />
         {print.rating !== null && <Rating value={print.rating} />}
-        {print.code && <Badge>Código {print.code}</Badge>}
+        {print.code && !isCalibration && <Badge>Código {print.code}</Badge>}
       </div>
       <DefectChips defects={print.defects} />
+
+      <div class="actions">
+        <a class="button" href={`#/impresion/${id}/editar`}>
+          <Icon d={ICONS.edit} size={18} /> Editar
+        </a>
+        {config?.immich && (
+          <button type="button" onClick={() => setAddingPhotos(true)}>
+            <Icon d={ICONS.image} size={18} /> {print.photos.length > 0 ? 'Fotos' : 'Añadir fotos'}
+          </button>
+        )}
+      </div>
+
+      {isCalibration && print.code && <PrintCode code={print.code} />}
+      {print.calibration && (
+        <Section title="Calibración">
+          <CalibrationCard calibration={print.calibration} />
+        </Section>
+      )}
 
       <div class="data-grid">
         {grams !== null && <Stat label={estimated ? 'Filamento (estimado)' : 'Filamento'}>{formatGrams(grams)}</Stat>}
         {print.slice?.estimatedSeconds != null && <Stat label="Tiempo estimado">{formatDuration(print.slice.estimatedSeconds)}</Stat>}
-        {print.calibration && <Stat label="Calibración">{calibrationText(print.calibration)}</Stat>}
       </div>
 
       {print.notes.trim() && (
@@ -133,6 +146,17 @@ export function PrintPage({ id }: { id: number }) {
         </div>
       )}
 
+      {addingPhotos && (
+        <AddPhotosSheet
+          print={print}
+          onView={setViewing}
+          onClose={() => setAddingPhotos(false)}
+          onSaved={(saved) => {
+            mutate(saved);
+            setAddingPhotos(false);
+          }}
+        />
+      )}
       {viewing && <PhotoViewer assetId={viewing} immichPublicUrl={config?.immichPublicUrl ?? null} onClose={() => setViewing(null)} />}
     </>
   );

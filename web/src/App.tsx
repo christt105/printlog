@@ -2,17 +2,22 @@ import { Footer } from './components/Footer.tsx';
 import { TabBar } from './components/TabBar.tsx';
 import { ComparePage } from './pages/ComparePage.tsx';
 import { ComingSoonPage } from './pages/ComingSoonPage.tsx';
+import { EditPrintPage } from './pages/EditPrintPage.tsx';
 import { EventFormPage } from './pages/EventFormPage.tsx';
 import { FilamentPage } from './pages/FilamentPage.tsx';
+import { ModelFileViewerPage } from './pages/ModelFileViewerPage.tsx';
 import { ModelFormPage } from './pages/ModelFormPage.tsx';
 import { ModelPage } from './pages/ModelPage.tsx';
 import { ModelsPage } from './pages/ModelsPage.tsx';
+import { NewPrintPage } from './pages/NewPrintPage.tsx';
 import { NotFoundPage } from './pages/NotFoundPage.tsx';
+import { PrintFromPhotoPage } from './pages/PrintFromPhotoPage.tsx';
 import { PrintPage } from './pages/PrintPage.tsx';
 import { PrinterSettingsPage } from './pages/PrinterSettingsPage.tsx';
 import { SeriesListPage } from './pages/SeriesListPage.tsx';
 import { SeriesPage } from './pages/SeriesPage.tsx';
 import { SlicePage } from './pages/SlicePage.tsx';
+import { SliceViewerPage } from './pages/SliceViewerPage.tsx';
 import { SpoolFormPage } from './pages/SpoolFormPage.tsx';
 import { SpoolPage } from './pages/SpoolPage.tsx';
 import { TimelinePage } from './pages/TimelinePage.tsx';
@@ -29,6 +34,16 @@ function Page({ route }: { route: Route }) {
       return <ComparePage key={`${route.a}-${route.b}`} a={route.a} b={route.b} />;
     case 'print':
       return <PrintPage key={route.id} id={route.id} />;
+    case 'printNew':
+      return <NewPrintPage key={route.query} query={route.query} />;
+    case 'printFromPhoto':
+      return <PrintFromPhotoPage />;
+    case 'printEdit':
+      return <EditPrintPage key={route.id} id={route.id} />;
+    case 'sliceViewer':
+      return <SliceViewerPage key={route.id} id={route.id} />;
+    case 'modelFile':
+      return <ModelFileViewerPage key={`${route.modelId}-${route.fileId}`} modelId={route.modelId} fileId={route.fileId} />;
     case 'models':
       return <ModelsPage />;
     case 'model':
