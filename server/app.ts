@@ -6,12 +6,18 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { diffConfigs } from '../shared/configDiff/diffConfigs.ts';
 import type { AppConfig } from '../shared/types/AppConfig.ts';
-import type { SeriesDetail } from '../shared/types/SeriesDetail.ts';
 import type { ModelDetail } from '../shared/types/ModelDetail.ts';
 import type { SliceDetail } from '../shared/types/SliceDetail.ts';
 import type { AppOptions } from './AppOptions.ts';
 import type { TimelineQuery } from './db/TimelineQuery.ts';
 import { ImmichError } from './immich/ImmichError.ts';
+import { notFound, parseId } from './routes/http.ts';
+import { registerEventRoutes } from './routes/registerEventRoutes.ts';
+import { registerImmichRoutes } from './routes/registerImmichRoutes.ts';
+import { registerModelWriteRoutes } from './routes/registerModelWriteRoutes.ts';
+import { registerPrintRoutes } from './routes/registerPrintRoutes.ts';
+import { registerSeriesRoutes } from './routes/registerSeriesRoutes.ts';
+import { registerSpoolRoutes } from './routes/registerSpoolRoutes.ts';
 
 const MODEL_CONTENT_TYPES: Record<string, string> = {
   stl: 'model/stl',
@@ -21,15 +27,10 @@ const MODEL_CONTENT_TYPES: Record<string, string> = {
   stp: 'model/step',
 };
 
-const TIMELINE_KINDS: TimelineQuery['kind'][] = ['all', 'prints', 'slices', 'unprinted'];
+const TIMELINE_KINDS: TimelineQuery['kind'][] = ['all', 'prints', 'slices', 'unprinted', 'events'];
 const TIMELINE_RESULTS = ['ok', 'partial', 'failed', 'pending'];
 const DEFAULT_TIMELINE_LIMIT = 50;
 const MAX_TIMELINE_LIMIT = 200;
-
-function parseId(value: string | undefined): number | null {
-  const id = Number(value);
-  return Number.isInteger(id) && id > 0 ? id : null;
-}
 
 function optionalId(value: string | undefined): number | null | 'invalid' {
   if (value === undefined || value === '') return null;
@@ -61,8 +62,6 @@ function parseTimelineQuery(c: Context): TimelineQuery | string {
     before,
   };
 }
-
-const notFound = (c: Context) => c.json({ error: 'No existe' }, 404);
 
 export function createApp({ stores, libraryDir, relink, immich, immichPublicUrl, fileBrowserBaseUrl, version }: AppOptions): Hono {
   const app = new Hono();
@@ -191,21 +190,13 @@ export function createApp({ stores, libraryDir, relink, immich, immichPublicUrl,
     return sendLibraryFile(c, row.path, MODEL_CONTENT_TYPES[row.ext] ?? 'application/octet-stream');
   });
 
-  app.get('/api/prints/:id', (c) => {
-    const id = parseId(c.req.param('id'));
-    const print = id ? stores.prints.detail(id) : null;
-    return print ? c.json(print) : notFound(c);
-  });
-
-  app.get('/api/series', (c) => c.json(stores.series.list()));
-
-  app.get('/api/series/:id', (c) => {
-    const id = parseId(c.req.param('id'));
-    const series = id ? stores.series.get(id) : null;
-    if (!id || !series) return notFound(c);
-    const detail: SeriesDetail = { ...series, prints: stores.prints.listBySeries(id) };
-    return c.json(detail);
-  });
+  const routes = { stores, immich };
+  registerModelWriteRoutes(app, routes);
+  registerPrintRoutes(app, routes);
+  registerSeriesRoutes(app, routes);
+  registerSpoolRoutes(app, routes);
+  registerEventRoutes(app, routes);
+  registerImmichRoutes(app, routes);
 
   app.all('/api/*', notFound);
 

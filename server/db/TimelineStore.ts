@@ -1,5 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type { TimelineItem } from '../../shared/types/TimelineItem.ts';
+import type { EventStore } from './EventStore.ts';
 import { escapeLike } from './escapeLike.ts';
 import type { ModelStore } from './ModelStore.ts';
 import type { PrintStore } from './PrintStore.ts';
@@ -12,12 +13,14 @@ export class TimelineStore {
   private readonly slices: SliceStore;
   private readonly models: ModelStore;
   private readonly prints: PrintStore;
+  private readonly events: EventStore;
 
-  constructor(db: DatabaseSync, slices: SliceStore, models: ModelStore, prints: PrintStore) {
+  constructor(db: DatabaseSync, slices: SliceStore, models: ModelStore, prints: PrintStore, events: EventStore) {
     this.db = db;
     this.slices = slices;
     this.models = models;
     this.prints = prints;
+    this.events = events;
   }
 
   private printIds(query: TimelineQuery): { id: number; date: string }[] {
@@ -86,27 +89,52 @@ export class TimelineStore {
       .all(...params, query.limit) as unknown as { id: number; date: string }[];
   }
 
+  private eventIds(query: TimelineQuery): { id: number; date: string }[] {
+    const where: string[] = [];
+    const params: SQLInputValue[] = [];
+    if (query.before) {
+      where.push('occurred_at < ?');
+      params.push(query.before);
+    }
+    if (query.q) {
+      const like = `%${escapeLike(query.q)}%`;
+      where.push(`(title LIKE ? ESCAPE '\\' OR notes LIKE ? ESCAPE '\\')`);
+      params.push(like, like);
+    }
+    return this.db
+      .prepare(
+        `SELECT id, occurred_at AS date FROM events WHERE ${where.length ? where.join(' AND ') : '1'}
+         ORDER BY occurred_at DESC, id DESC LIMIT ?`,
+      )
+      .all(...params, query.limit) as unknown as { id: number; date: string }[];
+  }
+
   query(query: TimelineQuery): TimelineItem[] {
     const wantsPrints = query.kind === 'all' || query.kind === 'prints';
-    const wantsSlices = query.kind !== 'prints' && query.result === null && query.seriesId === null;
+    const unfiltered = query.result === null && query.seriesId === null && query.modelId === null && !query.calibration;
+    const wantsSlices = query.kind !== 'prints' && query.kind !== 'events' && query.result === null && query.seriesId === null;
+    const wantsEvents = (query.kind === 'all' || query.kind === 'events') && unfiltered;
     const entries = [
       ...(wantsPrints ? this.printIds(query).map((e) => ({ ...e, type: 'print' as const })) : []),
       ...(wantsSlices ? this.sliceIds(query).map((e) => ({ ...e, type: 'slice' as const })) : []),
+      ...(wantsEvents ? this.eventIds(query).map((e) => ({ ...e, type: 'event' as const })) : []),
     ]
       .sort((a, b) => (a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1))
       .slice(0, query.limit);
 
     const prints = this.prints.summaries(entries.filter((e) => e.type === 'print').map((e) => e.id));
     const slices = this.slices.summaries(entries.filter((e) => e.type === 'slice').map((e) => e.id));
+    const events = this.events.byIds(entries.filter((e) => e.type === 'event').map((e) => e.id));
     const models = this.models.refs([...slices.values()].flatMap((s) => (s.modelId === null ? [] : [s.modelId])));
 
     return entries.map((e): TimelineItem => {
       if (e.type === 'print') {
         const print = prints.get(e.id)!;
-        return { type: 'print', date: e.date, print, slice: print.slice, model: print.model };
+        return { type: 'print', date: e.date, print, slice: print.slice, event: null, model: print.model };
       }
+      if (e.type === 'event') return { type: 'event', date: e.date, print: null, slice: null, event: events.get(e.id)!, model: null };
       const slice = slices.get(e.id)!;
-      return { type: 'slice', date: e.date, print: null, slice, model: slice.modelId === null ? null : (models.get(slice.modelId) ?? null) };
+      return { type: 'slice', date: e.date, print: null, slice, event: null, model: slice.modelId === null ? null : (models.get(slice.modelId) ?? null) };
     });
   }
 }

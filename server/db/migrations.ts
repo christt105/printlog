@@ -133,4 +133,10 @@ CREATE TABLE events (
   updated_at   TEXT NOT NULL DEFAULT ${NOW}
 );
 `,
+  `
+CREATE TABLE meta (
+  key    TEXT PRIMARY KEY,
+  value  TEXT NOT NULL
+);
+`,
 ];
