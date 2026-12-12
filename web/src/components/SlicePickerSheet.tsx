@@ -8,7 +8,11 @@ import { Sheet } from './Sheet.tsx';
 import { SliceOption } from './SliceOption.tsx';
 
 interface Props {
-  sliceId: number;
+  /** Slice left out of the list, if any. */
+  sliceId: number | null;
+  title?: string;
+  /** Lists slices that were never printed before the rest. */
+  unprintedFirst?: boolean;
   modelId: number | null;
   modelName: string | null;
   onPick: (sliceId: number) => void;
@@ -20,8 +24,8 @@ function matches(slice: SliceSummary, q: string): boolean {
   return slice.fileName.toLowerCase().includes(needle) || slice.objects.some((o) => o.toLowerCase().includes(needle));
 }
 
-/** Picks a second slice to compare with, listing the same model's slices first. */
-export function SlicePickerSheet({ sliceId, modelId, modelName, onPick, onClose }: Props) {
+/** Picks a slice, listing the same model's slices first and then the most recent ones. */
+export function SlicePickerSheet({ sliceId, title = 'Comparar con…', unprintedFirst = false, modelId, modelName, onPick, onClose }: Props) {
   const [q, setQ] = useState('');
   const { data: model } = useApi<ModelDetail>(modelId !== null ? `/api/models/${modelId}` : null);
   const { data: recent, error } = useApi<TimelineItem[]>('/api/timeline?kind=slices&limit=200');
@@ -33,9 +37,11 @@ export function SlicePickerSheet({ sliceId, modelId, modelName, onPick, onClose 
   const others = (recent ?? [])
     .flatMap((item) => (item.slice ? [item.slice] : []))
     .filter((s) => s.id !== sliceId && !sameIds.has(s.id) && (!q || matches(s, q)));
+  const unprinted = unprintedFirst ? others.filter((s) => s.printCount === 0) : [];
+  const rest = unprintedFirst ? others.filter((s) => s.printCount > 0) : others;
 
   return (
-    <Sheet title="Comparar con…" onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <SearchBox value={q} onChange={setQ} placeholder="Buscar laminado" delay={0} />
       {sameModel.length > 0 && (
         <>
@@ -47,10 +53,20 @@ export function SlicePickerSheet({ sliceId, modelId, modelName, onPick, onClose 
           </div>
         </>
       )}
-      <h3 class="pick-heading">{sameModel.length > 0 ? 'Otros laminados' : 'Laminados'}</h3>
+      {unprinted.length > 0 && (
+        <>
+          <h3 class="pick-heading">Sin imprimir</h3>
+          <div class="pick-list">
+            {unprinted.map((s) => (
+              <SliceOption key={s.id} slice={s} onPick={onPick} />
+            ))}
+          </div>
+        </>
+      )}
+      <h3 class="pick-heading">{unprinted.length > 0 ? 'Ya impresos' : sameModel.length > 0 ? 'Otros laminados' : 'Laminados'}</h3>
       {error && <p class="error">{error}</p>}
       <div class="pick-list">
-        {others.map((s) => (
+        {rest.map((s) => (
           <SliceOption key={s.id} slice={s} onPick={onPick} />
         ))}
       </div>

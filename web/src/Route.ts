@@ -7,6 +7,11 @@ export type Route =
   | { name: 'slice'; id: number }
   | { name: 'compare'; a: number; b: number }
   | { name: 'print'; id: number }
+  | { name: 'printNew'; query: string }
+  | { name: 'printFromPhoto' }
+  | { name: 'printEdit'; id: number }
+  | { name: 'sliceViewer'; id: number }
+  | { name: 'modelFile'; modelId: number; fileId: number }
   | { name: 'models' }
   | { name: 'model'; id: number }
   | { name: 'seriesList' }

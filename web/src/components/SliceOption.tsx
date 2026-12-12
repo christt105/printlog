@@ -7,7 +7,7 @@ import { Thumb } from './Thumb.tsx';
 /** A slice as a choice in a picker sheet. */
 export function SliceOption({ slice, onPick }: { slice: SliceSummary; onPick: (id: number) => void }) {
   return (
-    <button class="pick" onClick={() => onPick(slice.id)}>
+    <button type="button" class="pick" onClick={() => onPick(slice.id)}>
       <Thumb sources={slice.hasThumbnail ? [sliceThumbUrl(slice.id)] : []} />
       <span class="item-body">
         <span class="item-title">{sliceName(slice.fileName)}</span>

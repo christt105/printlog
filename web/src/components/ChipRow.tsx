@@ -10,7 +10,7 @@ export function ChipRow<T extends string>({ options, value, onChange, label }: P
   return (
     <div class="chip-row" role="group" aria-label={label}>
       {options.map((o) => (
-        <button key={o.value} class="chip" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
+        <button key={o.value} type="button" class="chip" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
           {o.label}
         </button>
       ))}

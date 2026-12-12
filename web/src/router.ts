@@ -7,7 +7,7 @@ function soon(title: string, tab: Tab, back: string): Route {
 
 /** Parses a location hash like `#/laminado/12` or `#/impresion/nueva?slice=3`. */
 export function parseRoute(hash: string): Route {
-  const [path = '/'] = (hash.replace(/^#/, '') || '/').split('?');
+  const [path = '/', query = ''] = (hash.replace(/^#/, '') || '/').split('?');
   const parts = path.split('/').filter(Boolean);
   const id = (value: string | undefined) => (value && /^\d+$/.test(value) ? Number(value) : null);
   const [first, second, third, fourth] = parts;
@@ -18,7 +18,7 @@ export function parseRoute(hash: string): Route {
       const sliceId = id(second);
       if (sliceId === null) break;
       if (parts.length === 2) return { name: 'slice', id: sliceId };
-      if (parts.length === 3 && third === '3d') return soon('Trayectorias', 'diary', `/laminado/${sliceId}`);
+      if (parts.length === 3 && third === '3d') return { name: 'sliceViewer', id: sliceId };
       break;
     }
     case 'comparar': {
@@ -28,11 +28,12 @@ export function parseRoute(hash: string): Route {
       break;
     }
     case 'impresion': {
-      if (second === 'nueva' && parts.length === 2) return soon('Registrar impresión', 'diary', '/');
+      if (second === 'nueva' && parts.length === 2) return { name: 'printNew', query };
+      if (second === 'desde-foto' && parts.length === 2) return { name: 'printFromPhoto' };
       const printId = id(second);
       if (printId === null) break;
       if (parts.length === 2) return { name: 'print', id: printId };
-      if (parts.length === 3 && third === 'editar') return soon('Editar impresión', 'diary', `/impresion/${printId}`);
+      if (parts.length === 3 && third === 'editar') return { name: 'printEdit', id: printId };
       break;
     }
     case 'modelos':
@@ -42,7 +43,8 @@ export function parseRoute(hash: string): Route {
       const modelId = id(second);
       if (modelId === null) break;
       if (parts.length === 2) return { name: 'model', id: modelId };
-      if (parts.length === 4 && third === 'archivo' && id(fourth) !== null) return soon('Vista 3D', 'models', `/modelo/${modelId}`);
+      const fileId = id(fourth);
+      if (parts.length === 4 && third === 'archivo' && fileId !== null) return { name: 'modelFile', modelId, fileId };
       break;
     }
     case 'series':
@@ -78,9 +80,14 @@ export function tabOf(route: Route): Tab | null {
     case 'slice':
     case 'compare':
     case 'print':
+    case 'printNew':
+    case 'printFromPhoto':
+    case 'printEdit':
+    case 'sliceViewer':
       return 'diary';
     case 'models':
     case 'model':
+    case 'modelFile':
       return 'models';
     case 'seriesList':
     case 'series':
@@ -153,4 +160,10 @@ export function navigate(path: string, replace = false) {
 export function goBack(fallback: string) {
   if (visited.length > 1) history.back();
   else navigate(fallback);
+}
+
+/** Returns to `path`: back when it is the previous entry, else by replacing the current one so it is not left behind. */
+export function returnTo(path: string) {
+  if (visited.at(-2)?.hash === `#${path}`) history.back();
+  else navigate(path, true);
 }
