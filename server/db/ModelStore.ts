@@ -1,0 +1,104 @@
+import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
+import { VIEWABLE_EXTENSIONS } from '../../shared/modelFormats.ts';
+import type { ModelRef } from '../../shared/types/ModelRef.ts';
+import type { ModelSummary } from '../../shared/types/ModelSummary.ts';
+import { escapeLike } from './escapeLike.ts';
+import type { ModelRow } from './ModelRow.ts';
+import type { ModelSummaryRow } from './ModelSummaryRow.ts';
+import { parseJson } from './parseJson.ts';
+import { placeholders } from './placeholders.ts';
+
+const VIEWABLE = [...VIEWABLE_EXTENSIONS].map((e) => `'${e}'`).join(', ');
+
+const SUMMARY_COLUMNS = `m.*,
+  (SELECT COUNT(*) FROM model_files f WHERE f.model_id = m.id) AS file_count,
+  (SELECT COUNT(*) FROM model_files f WHERE f.model_id = m.id AND f.missing_since IS NULL) AS present_file_count,
+  (SELECT COUNT(*) FROM model_files f WHERE f.model_id = m.id AND f.ext IN (${VIEWABLE})) AS viewable_file_count,
+  (SELECT COUNT(*) FROM slices s WHERE s.model_id = m.id) AS slice_count,
+  (SELECT COUNT(*) FROM prints p LEFT JOIN slices s ON s.id = p.slice_id WHERE COALESCE(p.model_id, s.model_id) = m.id) AS print_count,
+  (SELECT MAX(p.started_at) FROM prints p LEFT JOIN slices s ON s.id = p.slice_id WHERE COALESCE(p.model_id, s.model_id) = m.id) AS last_printed_at,
+  (SELECT s.id FROM slices s WHERE s.model_id = m.id AND s.thumbnail IS NOT NULL ORDER BY s.sliced_at DESC, s.id DESC LIMIT 1) AS thumbnail_slice_id`;
+
+/** Reads and writes the `models` table. */
+export class ModelStore {
+  private readonly db: DatabaseSync;
+
+  constructor(db: DatabaseSync) {
+    this.db = db;
+  }
+
+  row(id: number): ModelRow | null {
+    return (this.db.prepare('SELECT * FROM models WHERE id = ?').get(id) as unknown as ModelRow | undefined) ?? null;
+  }
+
+  byFolder(folder: string): ModelRow | null {
+    return (this.db.prepare('SELECT * FROM models WHERE folder = ?').get(folder) as unknown as ModelRow | undefined) ?? null;
+  }
+
+  all(): ModelRow[] {
+    return this.db.prepare('SELECT * FROM models ORDER BY id').all() as unknown as ModelRow[];
+  }
+
+  create(folder: string | null, name: string): number {
+    return Number(this.db.prepare('INSERT INTO models (folder, name) VALUES (?, ?)').run(folder, name).lastInsertRowid);
+  }
+
+  /** Moves a model to a new folder, renaming it only when `name` is given. */
+  relocate(id: number, folder: string, name: string | null): void {
+    this.db
+      .prepare(
+        `UPDATE models SET folder = ?, name = COALESCE(?, name), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`,
+      )
+      .run(folder, name, id);
+  }
+
+  private summaryRows(where: string, params: SQLInputValue[]): ModelSummaryRow[] {
+    return this.db
+      .prepare(`SELECT ${SUMMARY_COLUMNS} FROM models m WHERE ${where} ORDER BY m.name COLLATE NOCASE, m.id`)
+      .all(...params) as unknown as ModelSummaryRow[];
+  }
+
+  private toSummary(row: ModelSummaryRow): ModelSummary {
+    return {
+      id: row.id,
+      name: row.name,
+      folder: row.folder,
+      kind: row.kind,
+      status: row.status,
+      tags: parseJson<string[]>(row.tags, []),
+      fileCount: row.file_count,
+      viewableFileCount: row.viewable_file_count,
+      sliceCount: row.slice_count,
+      printCount: row.print_count,
+      lastPrintedAt: row.last_printed_at,
+      thumbnailSliceId: row.thumbnail_slice_id,
+      missing: row.file_count > 0 && row.present_file_count === 0,
+    };
+  }
+
+  /** Models whose name, folder, notes or file paths contain `q`. */
+  list(q = ''): ModelSummary[] {
+    const term = q.trim();
+    if (!term) return this.summaryRows('1', []).map((r) => this.toSummary(r));
+    const like = `%${escapeLike(term)}%`;
+    return this.summaryRows(
+      `(m.name LIKE ? ESCAPE '\\' OR m.folder LIKE ? ESCAPE '\\' OR m.notes LIKE ? ESCAPE '\\'
+        OR EXISTS (SELECT 1 FROM model_files f WHERE f.model_id = m.id AND f.path LIKE ? ESCAPE '\\'))`,
+      [like, like, like, like],
+    ).map((r) => this.toSummary(r));
+  }
+
+  summary(id: number): ModelSummary | null {
+    const row = this.summaryRows('m.id = ?', [id])[0];
+    return row ? this.toSummary(row) : null;
+  }
+
+  refs(ids: number[]): Map<number, ModelRef> {
+    const unique = [...new Set(ids)];
+    if (!unique.length) return new Map();
+    const rows = this.db
+      .prepare(`SELECT id, name, kind FROM models WHERE id IN (${placeholders(unique.length)})`)
+      .all(...unique) as unknown as ModelRef[];
+    return new Map(rows.map((r) => [r.id, { id: r.id, name: r.name, kind: r.kind }]));
+  }
+}

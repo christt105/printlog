@@ -1,174 +1,279 @@
-import { copyFile, mkdir, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { utimesSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { Scanner } from '../src/scanner.ts';
-import { StateStore } from '../src/stateStore.ts';
-import { makeSandbox, memoryLogger, type Sandbox } from './helpers.ts';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { gcode, insertPrint, makeLibrary } from './library.ts';
 
-const fixture = new URL('./fixtures/orca-sample.gcode', import.meta.url);
-let sandbox: Sandbox;
-afterEach(() => sandbox.cleanup());
+type Library = ReturnType<typeof makeLibrary>;
 
-async function setup(overrides = {}) {
-  sandbox = await makeSandbox(overrides);
-  const state = new StateStore(sandbox.config.dataDir);
-  await state.load();
-  const logger = memoryLogger();
-  const clock = { t: 1_000_000 };
-  const scanner = new Scanner(sandbox.config, state, logger, () => clock.t);
-  return { scanner, logger, clock, config: sandbox.config };
-}
+let lib: Library;
 
-async function addPrint(printsDir: string, folder: string, gcodeName = 'model.gcode') {
-  const dir = join(printsDir, folder);
-  await mkdir(dir, { recursive: true });
-  await copyFile(fixture, join(dir, gcodeName));
-  return dir;
-}
+beforeEach(() => {
+  lib = makeLibrary();
+});
 
-describe('Scanner', () => {
-  it('creates a note once the gcode has been stable', async () => {
-    const { scanner, clock, config, logger } = await setup();
-    await addPrint(config.printsDir, '2026-11-12 Test de primera capa');
-    await writeFile(join(config.modelsDir, 'Test de primera capa.md'), '');
+afterEach(() => lib.cleanup());
 
-    await scanner.scanOnce();
-    expect(await readdir(config.notesDir)).toEqual([]);
+const sliceRows = () =>
+  lib.db.sqlite.prepare('SELECT id, path, file_name, model_id, model_link, model_link_reason, missing_since, is_calibration, sliced_at, sliced_at_source FROM slices ORDER BY id').all() as unknown as {
+    id: number;
+    path: string;
+    file_name: string;
+    model_id: number | null;
+    model_link: string;
+    model_link_reason: string | null;
+    missing_since: string | null;
+    is_calibration: number;
+    sliced_at: string;
+    sliced_at_source: string;
+  }[];
 
-    clock.t += 59_000;
-    await scanner.scanOnce();
-    expect(await readdir(config.notesDir)).toEqual([]);
+const modelByName = (name: string) => lib.stores.models.all().find((m) => m.name === name);
 
-    clock.t += 1_000;
-    await scanner.scanOnce();
-    const note = await readFile(join(config.notesDir, '2026-11-12 Test de primera capa.md'), 'utf8');
-    expect(note).toContain('fecha: 2026-11-12\n');
-    expect(note).toContain('modelo: "[[Project Management/Impresora 3D/Modelos/Test de primera capa]]"\n');
-    expect(note).toContain('carpeta: http://nas/files/Prints/2026-11-12%20Test%20de%20primera%20capa\n');
-    expect(note).toContain('gramos: 12.34\n');
-    expect(logger.infos).toEqual(['created note 2026-11-12 Test de primera capa.md']);
+describe('library scanner', () => {
+  it('indexes slices and models and does nothing on an unchanged rescan', async () => {
+    lib.write('31.02_Print_Ready/Soporte ventilador/soporte-ventilador-30.stl', 'solid a');
+    lib.write('31.02_Print_Ready/Soporte ventilador/fuente.FCStd', 'cad');
+    lib.write('31.01_Source/pieza.stl', 'solid b');
+    lib.write('31.01_Source/pieza.blend', 'blend');
+    lib.write('31.04_Impresiones/soporte-ventilador-30_PLA_29m54s.gcode', gcode({ objects: ['soporte-ventilador-30.stl'] }));
+    lib.write('31.04_Impresiones/.papelera/old.gcode', gcode({ salt: 'hidden' }));
+
+    const first = await lib.scanner.scan();
+    expect(first).toMatchObject({ gcodes: 1, modelFiles: 3, newSlices: 1, newModelFiles: 3, newModels: 2, hashed: 4, linkChanges: 1 });
+    expect(lib.stores.models.all().map((m) => [m.folder, m.name]).sort()).toEqual([
+      ['31.01_Source/pieza.stl', 'pieza'],
+      ['31.02_Print_Ready/Soporte ventilador', 'Soporte ventilador'],
+    ]);
+    const [slice] = sliceRows();
+    expect(slice).toMatchObject({
+      file_name: 'soporte-ventilador-30_PLA_29m54s.gcode',
+      model_id: modelByName('Soporte ventilador')!.id,
+      model_link: 'auto',
+      model_link_reason: 'object:soporte-ventilador-30.stl',
+      sliced_at: '2026-11-14T12:00:00',
+      sliced_at_source: 'header',
+    });
+
+    const before = JSON.stringify(sliceRows());
+    const second = await lib.scanner.scan();
+    expect(second).toMatchObject({ hashed: 0, newSlices: 0, movedSlices: 0, missingSlices: 0, newModelFiles: 0, newModels: 0, linkChanges: 0 });
+    expect(JSON.stringify(sliceRows())).toBe(before);
   });
 
-  it('restarts the stability wait when the file changes', async () => {
-    const { scanner, clock, config } = await setup();
-    const dir = await addPrint(config.printsDir, '2026-11-12 A');
-    await scanner.scanOnce();
-    clock.t += 50_000;
-    await writeFile(join(dir, 'model.gcode'), 'G28\n');
-    await scanner.scanOnce();
-    clock.t += 50_000;
-    await scanner.scanOnce();
-    expect(await readdir(config.notesDir)).toEqual([]);
-    clock.t += 10_000;
-    await scanner.scanOnce();
-    expect(await readdir(config.notesDir)).toEqual(['2026-11-12 A.md']);
+  it('keeps the slice id and its prints when a G-code is renamed or moved', async () => {
+    lib.write('31.04_Impresiones/pieza.gcode', gcode({ salt: '1' }));
+    await lib.scanner.scan();
+    const [slice] = sliceRows();
+    const printId = insertPrint(lib.db, { sliceId: slice!.id, startedAt: '2026-11-14T13:00:00', result: 'ok' });
+
+    lib.rename('31.04_Impresiones/pieza.gcode', '31.04_Impresiones/pieza-buena.gcode');
+    expect(await lib.scanner.scan()).toMatchObject({ movedSlices: 1, newSlices: 0, missingSlices: 0 });
+    lib.rename('31.04_Impresiones/pieza-buena.gcode', '31.04_Impresiones/2026-11-14 Pieza/pieza-buena.gcode');
+    expect(await lib.scanner.scan()).toMatchObject({ movedSlices: 1, newSlices: 0, missingSlices: 0 });
+
+    const rows = sliceRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: slice!.id, path: '31.04_Impresiones/2026-11-14 Pieza/pieza-buena.gcode', file_name: 'pieza-buena.gcode', missing_since: null });
+    expect(lib.stores.prints.detail(printId)!.sliceId).toBe(slice!.id);
   });
 
-  it('never overwrites an existing note', async () => {
-    const { scanner, clock, config, logger } = await setup();
-    await addPrint(config.printsDir, '2026-11-12 A');
-    await writeFile(join(config.notesDir, '2026-11-12 A.md'), 'mine');
-    await scanner.scanOnce();
-    clock.t += 60_000;
-    await scanner.scanOnce();
-    expect(await readFile(join(config.notesDir, '2026-11-12 A.md'), 'utf8')).toBe('mine');
-    expect(logger.infos).toEqual(['skipped 2026-11-12 A: note already exists']);
+  it('flags a vanished G-code as missing and clears the flag when it comes back', async () => {
+    const content = gcode({ salt: 'x' });
+    lib.write('31.04_Impresiones/x.gcode', content);
+    lib.write('31.04_Impresiones/stays.gcode', gcode({ salt: 'stays' }));
+    await lib.scanner.scan();
+    lib.remove('31.04_Impresiones/x.gcode');
+    expect(await lib.scanner.scan()).toMatchObject({ missingSlices: 1 });
+    expect(sliceRows().find((s) => s.file_name === 'x.gcode')!.missing_since).not.toBeNull();
+    expect(await lib.scanner.scan()).toMatchObject({ missingSlices: 0 });
+
+    lib.write('31.04_Impresiones/otra carpeta/x.gcode', content);
+    expect(await lib.scanner.scan()).toMatchObject({ movedSlices: 1, newSlices: 0 });
+    expect(sliceRows().map((s) => [s.path, s.missing_since]).sort()).toEqual([
+      ['31.04_Impresiones/otra carpeta/x.gcode', null],
+      ['31.04_Impresiones/stays.gcode', null],
+    ]);
   });
 
-  it('does not recreate a note recorded in the state file', async () => {
-    const { clock, config } = await setup();
-    await addPrint(config.printsDir, '2026-11-12 A');
-    await writeFile(join(config.dataDir, 'processed.json'), JSON.stringify(['2026-11-12 A']));
-    const state = new StateStore(config.dataDir);
-    await state.load();
-    const fresh = new Scanner(config, state, memoryLogger(), () => clock.t);
-    await fresh.scanOnce();
-    clock.t += 120_000;
-    await fresh.scanOnce();
-    expect(await readdir(config.notesDir)).toEqual([]);
+  it('indexes a copy of the same G-code once and does not hash it again', async () => {
+    const content = gcode({ salt: 'dup' });
+    lib.write('31.04_Impresiones/a.gcode', content);
+    lib.write('31.04_Impresiones/2026-11-27 Copia/a.gcode', content);
+    const first = await lib.scanner.scan();
+    expect(first).toMatchObject({ newSlices: 1, duplicateGcodes: 1, hashed: 2 });
+    expect(await lib.scanner.scan()).toMatchObject({ newSlices: 0, duplicateGcodes: 1, hashed: 0, missingSlices: 0 });
+    expect(sliceRows()).toHaveLength(1);
+
+    const original = sliceRows()[0]!.path;
+    const copy = original === '31.04_Impresiones/a.gcode' ? '31.04_Impresiones/2026-11-27 Copia/a.gcode' : '31.04_Impresiones/a.gcode';
+    lib.remove(original);
+    expect(await lib.scanner.scan()).toMatchObject({ movedSlices: 1, missingSlices: 0, hashed: 0 });
+    expect(sliceRows()).toMatchObject([{ path: copy, missing_since: null }]);
   });
 
-  it('persists processed folders and does not recreate a deleted note', async () => {
-    const { scanner, clock, config } = await setup();
-    await addPrint(config.printsDir, '2026-11-12 A');
-    await scanner.scanOnce();
-    clock.t += 60_000;
-    await scanner.scanOnce();
-    expect(JSON.parse(await readFile(join(config.dataDir, 'processed.json'), 'utf8'))).toEqual(['2026-11-12 A']);
-    await rm(join(config.notesDir, '2026-11-12 A.md'));
-    clock.t += 60_000;
-    await scanner.scanOnce();
-    expect(await readdir(config.notesDir)).toEqual([]);
+  it('indexes a G-code whose content changed in place as a new slice and keeps the old one as missing', async () => {
+    lib.write('31.04_Impresiones/p.gcode', gcode({ salt: 'v1' }));
+    await lib.scanner.scan();
+    lib.write('31.04_Impresiones/p.gcode', gcode({ salt: 'v2 with more bytes' }));
+    expect(await lib.scanner.scan()).toMatchObject({ newSlices: 1, missingSlices: 1 });
+    const rows = sliceRows();
+    expect(rows.map((r) => r.missing_since === null)).toEqual([false, true]);
   });
 
-  it('ignores folders without gcode and plain files', async () => {
-    const { scanner, clock, config } = await setup();
-    await mkdir(join(config.printsDir, 'empty'));
-    await writeFile(join(config.printsDir, 'empty', 'model.3mf'), 'x');
-    await writeFile(join(config.printsDir, 'stray.gcode'), 'x');
-    await scanner.scanOnce();
-    clock.t += 120_000;
-    await scanner.scanOnce();
-    expect(await readdir(config.notesDir)).toEqual([]);
+  it('falls back to the file mtime in local time when the header has no date', async () => {
+    lib.write('31.04_Impresiones/cura.gcode', gcode({ slicedAt: null }));
+    utimesSync(join(lib.root, '31.04_Impresiones/cura.gcode'), new Date('2026-07-01T10:00:00Z'), new Date('2026-07-01T10:00:00Z'));
+    await lib.scanner.scan();
+    expect(sliceRows()[0]).toMatchObject({ sliced_at: '2026-07-01T12:00:00', sliced_at_source: 'mtime' });
   });
 
-  it('uses the newest gcode, matches the extension case-insensitively and falls back to mtime for the date', async () => {
-    const { scanner, clock, config } = await setup({ fileBrowserBaseUrl: '' });
-    const dir = await addPrint(config.printsDir, 'Benchy', 'old.gcode');
-    await writeFile(join(dir, 'NEW.GCODE'), '; layer_height = 0.28\n');
-    await utimes(join(dir, 'old.gcode'), new Date(2020, 0, 1), new Date(2020, 0, 1));
-    await utimes(join(dir, 'NEW.GCODE'), new Date(2026, 5, 7, 12), new Date(2026, 5, 7, 12));
-    await scanner.scanOnce();
-    clock.t += 60_000;
-    await scanner.scanOnce();
-    const note = await readFile(join(config.notesDir, 'Benchy.md'), 'utf8');
-    expect(note).toContain('fecha: 2026-06-07\n');
-    expect(note).toContain('altura_capa: 0.28\n');
-    expect(note).toContain('\ncarpeta:\n');
-    expect(note).toContain('\nmodelo:\n');
+  it('waits until a new file keeps its size and mtime for STABLE_SECONDS', async () => {
+    let now = Date.parse('2026-11-14T12:00:00Z');
+    lib.cleanup();
+    lib = makeLibrary({ stableSeconds: 60, now: () => now });
+    lib.write('31.04_Impresiones/copiando.gcode', gcode({ salt: 'copy' }));
+    expect(await lib.scanner.scan()).toMatchObject({ newSlices: 0, pending: 1, hashed: 0 });
+    now += 30_000;
+    expect(await lib.scanner.scan()).toMatchObject({ newSlices: 0, pending: 1 });
+    lib.write('31.04_Impresiones/copiando.gcode', gcode({ salt: 'copy, now complete' }));
+    now += 40_000;
+    expect(await lib.scanner.scan()).toMatchObject({ newSlices: 0, pending: 1 });
+    now += 61_000;
+    expect(await lib.scanner.scan()).toMatchObject({ newSlices: 1, pending: 0, hashed: 1 });
   });
 
-  it('leaves no temp file behind', async () => {
-    const { scanner, clock, config } = await setup();
-    await addPrint(config.printsDir, '2026-11-12 A');
-    await scanner.scanOnce();
-    clock.t += 60_000;
-    await scanner.scanOnce();
-    const names = await readdir(config.notesDir);
-    expect(names.filter((n) => n.includes('.tmp'))).toEqual([]);
-    expect((await readdir(config.dataDir)).filter((n) => n.includes('.tmp'))).toEqual([]);
-    expect((await stat(join(config.notesDir, '2026-11-12 A.md'))).mode & 0o777).toBe(0o644);
+  it('does not flag anything missing when the library looks empty, as an unmounted share would', async () => {
+    lib.write('31.04_Impresiones/x.gcode', gcode());
+    await lib.scanner.scan();
+    lib.remove('31.04_Impresiones');
+    expect(await lib.scanner.scan()).toMatchObject({ complete: false, missingSlices: 0 });
+    expect(sliceRows()[0]!.missing_since).toBeNull();
   });
 
-  it('logs a failure once per folder state and keeps going', async () => {
-    const { scanner, clock, config, logger } = await setup();
-    await addPrint(config.printsDir, '2026-11-12 A');
-    await addPrint(config.printsDir, '2026-11-12 B');
-    await rm(config.notesDir, { recursive: true });
-    await scanner.scanOnce();
-    clock.t += 60_000;
-    await scanner.scanOnce();
-    clock.t += 60_000;
-    await scanner.scanOnce();
-    expect(logger.errors).toHaveLength(2);
-    expect(logger.errors[0]).toMatch(/^failed 2026-11-12 A:/);
+  it('refuses to scan when the library root is not there, so nothing gets flagged missing', async () => {
+    lib.write('31.04_Impresiones/x.gcode', gcode());
+    await lib.scanner.scan();
+    lib.remove('');
+    await expect(lib.scanner.scan()).rejects.toThrow();
+    expect(sliceRows()[0]!.missing_since).toBeNull();
+  });
+});
+
+describe('models', () => {
+  it('follows a renamed folder model and renames it unless the name was edited', async () => {
+    lib.write('31.02_Print_Ready/Soporte/soporte.stl', 'solid s');
+    lib.write('31.02_Print_Ready/Galga/galga.stl', 'solid g');
+    await lib.scanner.scan();
+    const soporte = modelByName('Soporte')!;
+    const galga = modelByName('Galga')!;
+    lib.db.sqlite.prepare("UPDATE models SET name = 'Galga de tolerancias' WHERE id = ?").run(galga.id);
+
+    lib.rename('31.02_Print_Ready/Soporte', '31.02_Print_Ready/Soporte de ventilador');
+    lib.rename('31.02_Print_Ready/Galga', '31.02_Print_Ready/Galgas');
+    const report = await lib.scanner.scan();
+    expect(report).toMatchObject({ movedModelFiles: 2, renamedModels: 2, newModels: 0, missingModelFiles: 0 });
+    expect(lib.stores.models.row(soporte.id)).toMatchObject({ folder: '31.02_Print_Ready/Soporte de ventilador', name: 'Soporte de ventilador' });
+    expect(lib.stores.models.row(galga.id)).toMatchObject({ folder: '31.02_Print_Ready/Galgas', name: 'Galga de tolerancias' });
   });
 
-  it('survives a malformed gcode', async () => {
-    const { scanner, clock, config } = await setup();
-    const dir = await addPrint(config.printsDir, '2026-11-12 A');
-    await writeFile(join(dir, 'model.gcode'), Buffer.from([0xff, 0xfe, 0x00, 0x3b, 0x3d]));
-    await scanner.scanOnce();
-    clock.t += 60_000;
-    await scanner.scanOnce();
-    expect(await readdir(config.notesDir)).toEqual(['2026-11-12 A.md']);
+  it('moves a file between folder models and renames file models', async () => {
+    lib.write('31.02_Print_Ready/A/pieza.stl', 'solid p');
+    lib.write('31.02_Print_Ready/A/otra.stl', 'solid o');
+    lib.write('31.02_Print_Ready/B/b.stl', 'solid b');
+    lib.write('31.01_Source/vieja.stl', 'solid v');
+    await lib.scanner.scan();
+    const a = modelByName('A')!;
+    const b = modelByName('B')!;
+    const vieja = modelByName('vieja')!;
+
+    lib.rename('31.02_Print_Ready/A/pieza.stl', '31.02_Print_Ready/B/pieza.stl');
+    lib.rename('31.01_Source/vieja.stl', '31.01_Source/nueva.stl');
+    expect(await lib.scanner.scan()).toMatchObject({ movedModelFiles: 2, newModels: 0 });
+    const files = lib.stores.modelFiles.all();
+    expect(files.find((f) => f.path.endsWith('pieza.stl'))!.model_id).toBe(b.id);
+    expect(files.find((f) => f.path.endsWith('otra.stl'))!.model_id).toBe(a.id);
+    expect(lib.stores.models.row(vieja.id)).toMatchObject({ folder: '31.01_Source/nueva.stl', name: 'nueva' });
   });
 
-  it('survives a missing prints directory', async () => {
-    const { scanner, logger, config } = await setup();
-    await rm(config.printsDir, { recursive: true });
-    await scanner.scanOnce();
-    await scanner.scanOnce();
-    expect(logger.errors).toHaveLength(1);
+  it('ignores non-viewable files outside folder models and records them inside', async () => {
+    lib.write('31.01_Source/escena.blend', 'blend');
+    lib.write('31.02_Print_Ready/Caja/caja.scad', 'cube();');
+    lib.write('31.02_Print_Ready/Caja/LEEME.txt', 'hola');
+    await lib.scanner.scan();
+    expect(lib.stores.modelFiles.all().map((f) => [f.path, f.ext])).toEqual([['31.02_Print_Ready/Caja/caja.scad', 'scad']]);
+    expect(lib.stores.models.all().map((m) => m.name)).toEqual(['Caja']);
+  });
+});
+
+describe('auto link', () => {
+  it('links by object name, file name and folder name', async () => {
+    lib.write('31.02_Print_Ready/Mercusys+MS105G+mount_stls/obj_1_full plate v4.stl', 'solid m');
+    lib.write('31.02_Print_Ready/Soporte de ventilador 30 mm/MinFANmountMCBTestBoard.FCStd', 'cad');
+    lib.write('31.02_Print_Ready/Soporte de ventilador 30 mm/soporte.stl', 'solid s');
+    lib.write('31.02_Print_Ready/Underware rejilla openGrid/rejilla.stl', 'solid u');
+    lib.write('31.04_Impresiones/Mercusys.gcode', gcode({ objects: ['obj_1_full plate v4.stl'], salt: 'm' }));
+    lib.write('31.04_Impresiones/MinFANmountMCBTestBoard_v2_PLA_33m.gcode', gcode({ objects: ['otro.stl'], salt: 'f' }));
+    lib.write('31.04_Impresiones/2026-12-09 Rejilla openGrid Underware/plate.gcode', gcode({ objects: ['plate.stl'], salt: 'u' }));
+    lib.write('31.04_Impresiones/nada.gcode', gcode({ objects: ['nada.stl'], salt: 'n' }));
+    await lib.scanner.scan();
+
+    const links = Object.fromEntries(sliceRows().map((s) => [s.file_name, [s.model_id, s.model_link, s.model_link_reason]]));
+    expect(links['Mercusys.gcode']).toEqual([modelByName('Mercusys+MS105G+mount_stls')!.id, 'auto', 'object:obj_1_full plate v4.stl']);
+    expect(links['MinFANmountMCBTestBoard_v2_PLA_33m.gcode']).toEqual([
+      modelByName('Soporte de ventilador 30 mm')!.id,
+      'auto',
+      'file:MinFANmountMCBTestBoard_v2',
+    ]);
+    expect(links['plate.gcode']).toEqual([modelByName('Underware rejilla openGrid')!.id, 'auto', 'folder:2026-12-09 Rejilla openGrid Underware']);
+    expect(links['nada.gcode']).toEqual([null, 'none', null]);
+  });
+
+  it('matches names ignoring case, accents and separators and prefers folder models on ties', async () => {
+    lib.write('31.01_Source/Portal_Guy_España.stl', 'solid src');
+    lib.write('31.02_Print_Ready/Portal Guy/portal guy españa.STL', 'solid ready');
+    lib.write('31.04_Impresiones/p.gcode', gcode({ objects: ['PORTAL-GUY-ESPANA.stl'] }));
+    await lib.scanner.scan();
+    expect(sliceRows()[0]!.model_id).toBe(modelByName('Portal Guy')!.id);
+  });
+
+  it('links a slice to a model that appears later', async () => {
+    lib.write('31.04_Impresiones/caja_PLA_10m.gcode', gcode({ objects: ['caja.stl'] }));
+    await lib.scanner.scan();
+    expect(sliceRows()[0]!.model_link).toBe('none');
+    lib.write('31.02_Print_Ready/Caja/caja.stl', 'solid c');
+    expect(await lib.scanner.scan()).toMatchObject({ linkChanges: 1 });
+    expect(sliceRows()[0]).toMatchObject({ model_id: modelByName('Caja')!.id, model_link: 'auto' });
+  });
+
+  it('never overwrites a manual link, even after a rename', async () => {
+    lib.write('31.02_Print_Ready/Caja/caja.stl', 'solid c');
+    lib.write('31.02_Print_Ready/Otra/otra.stl', 'solid o');
+    lib.write('31.04_Impresiones/caja.gcode', gcode({ objects: ['caja.stl'] }));
+    await lib.scanner.scan();
+    const slice = sliceRows()[0]!;
+    const otra = modelByName('Otra')!;
+    lib.stores.slices.setManualLink(slice.id, otra.id);
+
+    lib.rename('31.04_Impresiones/caja.gcode', '31.04_Impresiones/caja-v2.gcode');
+    await lib.scanner.scan();
+    expect(sliceRows()[0]).toMatchObject({ model_id: otra.id, model_link: 'manual' });
+
+    lib.stores.slices.clearManualLink(slice.id);
+    lib.scanner.relink();
+    expect(sliceRows()[0]).toMatchObject({ model_id: modelByName('Caja')!.id, model_link: 'auto' });
+  });
+
+  it('flags calibration slices', async () => {
+    lib.write('31.04_Impresiones/a.gcode', gcode({ objects: ['temperature_tower.drc'], salt: 'a' }));
+    lib.write('31.04_Impresiones/flowrate_0_PLA_1h18m.gcode', gcode({ objects: ['flowrate_0'], salt: 'b' }));
+    lib.write('31.04_Impresiones/CuboDeCalibracion.gcode', gcode({ salt: 'c' }));
+    lib.write('31.04_Impresiones/pieza.gcode', gcode({ objects: ['pieza.stl'], salt: 'd' }));
+    await lib.scanner.scan();
+    expect(Object.fromEntries(sliceRows().map((s) => [s.file_name, s.is_calibration]))).toEqual({
+      'a.gcode': 1,
+      'flowrate_0_PLA_1h18m.gcode': 1,
+      'CuboDeCalibracion.gcode': 1,
+      'pieza.gcode': 0,
+    });
   });
 });

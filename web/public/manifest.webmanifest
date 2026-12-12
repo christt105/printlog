@@ -1,0 +1,12 @@
+{
+  "name": "printlog",
+  "short_name": "printlog",
+  "description": "Diario de impresiones 3D",
+  "lang": "es",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fbfaf8",
+  "theme_color": "#e0703a",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

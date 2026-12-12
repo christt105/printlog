@@ -1,39 +1,34 @@
 # printlog
 
-Self-hosted helper for a 3D printing journal kept in Obsidian. It watches a folder of sliced prints on a NAS and creates one Markdown note per print, filled in from the OrcaSlicer G-code.
+Self-hosted, mobile-first diary of 3D prints. printlog indexes a library folder of sliced G-code and model files (read-only), extracts everything the slicer wrote into each G-code (times, filament, temperatures, objects, thumbnail and the full settings), links every slice to its model and serves a web app to browse slices, models, prints and series.
 
-## Folder convention
+## How the library is read
 
-Each print lives in its own folder directly under the prints directory:
+- Every `.gcode` file anywhere in the library is a slice. OrcaSlicer, PrusaSlicer, BambuStudio and Cura files are understood.
+- Files with model extensions (`stl`, `3mf`, `obj`, `step`, `scad`, `fcstd`, ...) inside `MODEL_DIRS` are model files. In `FOLDER_MODEL_DIRS` each first-level folder is one model; elsewhere each viewable file is its own model.
+- Files are identified by the SHA-256 of their content, so renaming or moving a file keeps its history. Files that disappear are flagged as missing, never deleted. New or changed files are only read once their size and modification time have been stable for `STABLE_SECONDS`, so files still being copied over Samba are skipped.
+- Each slice is linked automatically to a model by object name, file name or folder name. A link set by hand is never overwritten.
+- Calibration prints (OrcaSlicer `.drc` objects, towers, flow rate, retraction, temperature) are flagged.
 
-```
-31.04_Impresiones/
-  2026-11-12 Test de primera capa/
-    Test de primera capa.gcode
-    Test de primera capa.3mf
-```
-
-- Only folders containing at least one `.gcode` file (any case) are processed. If there are several, the most recently modified one is used.
-- The note is created as `<folder name>.md` in the notes directory. Existing notes are never overwritten or modified.
-- The date is taken from a leading `YYYY-MM-DD` in the folder name, otherwise from the G-code modification time (local time, `TZ` is respected). The model name is the folder name without that date.
-- If the models directory has a note whose name matches the model name (case and accent insensitive), it is linked in `modelo`.
-- A G-code is only processed once its size and modification time have stayed unchanged for `STABLE_SECONDS`, so files still being copied over Samba are skipped.
-- Processed folder names are stored in `DATA_DIR/processed.json`, so a note you delete on purpose is not recreated.
-
-Only the first 64 KB and the last 256 KB of each G-code are read. Values come from OrcaSlicer's `; key = value` comments: layer height, nozzle and bed temperature, filament profile, filament weight and estimated time.
+The library is scanned at start and then every `SCAN_INTERVAL_SECONDS`. Nothing is ever written to it.
 
 ## Configuration
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `PRINTS_DIR` | `/prints` | Folder with one subfolder per print (read-only is enough). |
-| `NOTES_DIR` | `/notes` | Vault folder where notes are created (writable). |
-| `MODELS_DIR` | `/models` | Vault folder with model notes, used to fill `modelo` (read-only). |
-| `DATA_DIR` | `/data` | Service state (writable). |
-| `FILEBROWSER_BASE_URL` | empty | URL that maps to `PRINTS_DIR`; `carpeta` is this plus `/` plus the URL-encoded folder name. Empty leaves `carpeta` blank. |
-| `POLL_INTERVAL_SECONDS` | `60` | Time between scans. |
-| `STABLE_SECONDS` | `60` | How long a G-code must be unchanged before it is processed. |
-| `MODEL_NOTES_LINK_PREFIX` | `Project Management/Impresora 3D/Modelos` | Vault path prefix used in the `modelo` link. |
+| `LIBRARY_DIR` | `/library` | Library root, mounted read-only. |
+| `MODEL_DIRS` | `31.01_Source,31.02_Print_Ready` | Library-relative folders scanned for model files. |
+| `FOLDER_MODEL_DIRS` | `31.02_Print_Ready` | Model folders where each first-level folder is one model. |
+| `DATA_DIR` | `/data` | Where the SQLite database `printlog.db` lives. |
+| `PORT` | `8080` | HTTP port. |
+| `SCAN_INTERVAL_SECONDS` | `60` | Time between library scans. |
+| `STABLE_SECONDS` | `60` | How long a new or changed file must stay unchanged before it is read. |
+| `IMMICH_URL`, `IMMICH_API_KEY` | empty | Immich server for print photos. Disabled if either is empty. |
+| `IMMICH_PUBLIC_URL` | `IMMICH_URL` | Base URL used to open a photo in Immich. |
+| `IMMICH_ALBUM` | `Impresiones 3D` | Album that linked and uploaded photos are added to. |
+| `FILEBROWSER_BASE_URL` | empty | URL that maps to the library root, to open a file's folder in a file browser. |
+| `NTFY_URL`, `NTFY_TOPIC`, `NTFY_TOKEN` | empty | Optional ntfy reminders. |
+| `TZ` | `Europe/Madrid` | Time zone of the local times shown in the diary. |
 
 ## Docker Compose
 
@@ -41,18 +36,21 @@ Only the first 64 KB and the last 256 KB of each G-code are read. Values come fr
 services:
   printlog:
     image: ghcr.io/christt105/printlog:latest
-    user: "1000:1000"
-    network_mode: none
+    network_mode: bridge
     restart: unless-stopped
+    ports:
+      - "8131:8080"
     environment:
-      FILEBROWSER_BASE_URL: http://nas.local:8900/files/Disco/3D/31.04_Impresiones
       TZ: Europe/Madrid
+      FILEBROWSER_BASE_URL: http://nas.example:8900/files/3D
+      IMMICH_URL: http://immich.example:2283
+      IMMICH_API_KEY: ${IMMICH_API_KEY}
     volumes:
-      - /path/to/31.04_Impresiones:/prints:ro
-      - /path/to/vault/Project Management/Impresora 3D/Modelos:/models:ro
-      - /path/to/vault/Project Management/Impresora 3D/Impresiones:/notes
+      - /path/to/31_3D_Modeling_Printing:/library:ro
       - ./data:/data
 ```
+
+The image runs as the `node` user (uid 1000), so `./data` must be writable by it.
 
 ## Development
 
@@ -62,9 +60,9 @@ Requires Node.js 22.18 or newer (TypeScript runs directly through type stripping
 npm ci
 npm run typecheck
 npm test
-npm start
+npm run build
+LIBRARY_DIR=/path/to/library DATA_DIR=./data npm run dev:server
+npm run dev:web
 ```
 
-### Tests and fixtures
-
-`test/fixtures/orca-sample.gcode` is hand-written following OrcaSlicer's output format as closely as possible; it is not a real export. Replace it with a real G-code (trimmed or full) and adjust the expected values in `test/parseGcode.test.ts` when one is available.
+`server/` holds the Hono API, the SQLite stores, the G-code parser and the library scanner, `shared/` the types and logic shared with the web app, and `web/` the Preact app built with Vite. Test fixtures in `test/fixtures/` are real OrcaSlicer and Cura exports trimmed to their header, thumbnails, object markers, footer and settings.

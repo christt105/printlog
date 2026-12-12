@@ -1,0 +1,11 @@
+import type { ModelRow } from './ModelRow.ts';
+
+export interface ModelSummaryRow extends ModelRow {
+  file_count: number;
+  present_file_count: number;
+  viewable_file_count: number;
+  slice_count: number;
+  print_count: number;
+  last_printed_at: string | null;
+  thumbnail_slice_id: number | null;
+}

@@ -9,8 +9,10 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true,
-    "lib": ["ES2023"],
-    "types": ["node"]
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"]
   },
-  "include": ["src", "server", "shared", "test", "vitest.config.ts"]
+  "include": ["server", "shared", "web/src", "test", "vite.config.ts", "vitest.config.ts"]
 }

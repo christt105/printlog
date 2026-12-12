@@ -1,85 +1,193 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { formatDuration } from '../src/gcode/formatDuration.ts';
-import { parseGcode } from '../src/gcode/parseGcode.ts';
+import { parseDuration } from '../server/gcode/parseDuration.ts';
+import { parseGcode } from '../server/gcode/parseGcode.ts';
+import { parseGcodeFile } from '../server/gcode/parseGcodeFile.ts';
 
-const fixture = readFileSync(new URL('./fixtures/orca-sample.gcode', import.meta.url), 'utf8');
+const fixture = (name: string) => join(import.meta.dirname, 'fixtures', name);
 
-describe('parseGcode', () => {
-  it('extracts every field from the fixture', () => {
-    expect(parseGcode(fixture)).toEqual({
-      tiempo: '1h 23m',
-      gramos: 12.34,
-      altura_capa: 0.2,
-      boquilla: 210,
-      cama: 65,
-      filamento: 'Generic PLA',
+describe('parseGcode with real OrcaSlicer files', () => {
+  it('reads the header, footer, thumbnails and config block', async () => {
+    const parsed = await parseGcodeFile(fixture('orca-soporte-ventilador-30.gcode'));
+    expect(parsed).toMatchObject({
+      slicer: 'OrcaSlicer',
+      slicerVersion: '2.5.0',
+      slicedAt: '2026-11-14T12:23:55',
+      objects: ['soporte-ventilador-30.stl'],
+      estimatedSeconds: 29 * 60 + 54,
+      layerCount: 110,
+      layerHeight: 0.2,
+      firstLayerHeight: 0.2,
+      nozzleTemp: 205,
+      bedTemp: 55,
+      nozzleDiameter: 0.4,
+      totalGrams: 3.98,
+      totalLengthMm: 1335.2,
+      totalCost: 0.08,
+      printerProfile: 'Creality Creality Ender-3 0.4 nozzle',
+      processProfile: 'process template @Creality Creality Ender-3 0.4 nozzle',
     });
+    expect(parsed.filaments).toEqual([
+      {
+        index: 1,
+        type: 'PLA',
+        vendor: 'Generic',
+        color: '#26A69A',
+        profile: 'Generic PLA @System - Copiar',
+        grams: 3.98,
+        lengthMm: 1335.2,
+        volumeCm3: 3.21,
+        cost: 0.08,
+        density: 1.24,
+        diameter: 1.75,
+      },
+    ]);
+    expect(parsed.thumbnail).toMatchObject({ width: 300, height: 300 });
+    expect(parsed.thumbnail!.png.subarray(1, 4).toString('latin1')).toBe('PNG');
+    expect(Object.keys(parsed.config).length).toBeGreaterThan(700);
+    expect(parsed.config.curr_bed_type).toBe('High Temp Plate');
+    expect(parsed.config.filament_settings_id).toBe('"Generic PLA @System - Copiar"');
   });
 
-  it('works with separate head and tail slices', () => {
-    const lines = fixture.split('\n');
-    const result = parseGcode(lines.slice(0, 15).join('\n'), lines.slice(-25).join('\n'));
-    expect(result.gramos).toBe(12.34);
-    expect(result.tiempo).toBe('1h 23m');
+  it('lists every object once in order of appearance', async () => {
+    const parsed = await parseGcodeFile(fixture('orca-mercusys-soporte.gcode'));
+    expect(parsed.objects).toEqual([
+      'obj_1_full plate v4.stl',
+      'obj_4_HandsOnKatie_Standard-Underware-Connector.stl',
+      'obj_3_HandsOnKatie_Standard-Underware-Connector.stl',
+      'obj_2_HandsOnKatie_Standard-Underware-Connector.stl',
+    ]);
+    expect(parsed.totalGrams).toBe(23.88);
+    expect(parsed.bedTemp).toBe(60);
   });
 
-  it('returns an empty object when nothing is present', () => {
-    expect(parseGcode('G28\nG1 X1 Y1\n')).toEqual({});
-  });
-
-  it('accepts colon separators', () => {
-    const r = parseGcode('; layer_height: 0.16\n; filament used [g]: 5.5\n; estimated printing time (normal mode): 45m 10s\n');
-    expect(r).toMatchObject({ altura_capa: 0.16, gramos: 5.5, tiempo: '45m' });
-  });
-
-  it('takes the first list item for temperatures and sums grams', () => {
-    const r = parseGcode('; nozzle_temperature = 215,200\n; filament used [g] = 1.005,2.5\n');
-    expect(r.boquilla).toBe(215);
-    expect(r.gramos).toBe(3.51);
-  });
-
-  it('selects the bed temperature by plate type', () => {
-    const base = '; cool_plate_temp = 35\n; eng_plate_temp = 80\n; hot_plate_temp = 90\n; textured_plate_temp = 70\n';
-    expect(parseGcode(`${base}; curr_bed_type = Cool Plate\n`).cama).toBe(35);
-    expect(parseGcode(`${base}; curr_bed_type = Engineering Plate\n`).cama).toBe(80);
-    expect(parseGcode(`${base}; curr_bed_type = High Temp Plate\n`).cama).toBe(90);
-    expect(parseGcode(`${base}; curr_bed_type = Textured PEI Plate\n`).cama).toBe(70);
-  });
-
-  it('falls back to bed_temperature, then to M140/M190', () => {
-    expect(parseGcode('; curr_bed_type = Unknown\n; bed_temperature = 55,55\n').cama).toBe(55);
-    expect(parseGcode('M104 S150\nM140 S62\nM190 S62\n').cama).toBe(62);
-    expect(parseGcode('M190 S58\n').cama).toBe(58);
-  });
-
-  it('never uses M104 or M109 for the nozzle', () => {
-    expect(parseGcode('M104 S150\nM109 S210\n').boquilla).toBeUndefined();
-  });
-
-  it('strips the profile suffix and quotes from the filament', () => {
-    expect(parseGcode('; filament_settings_id = "Bambu PETG HF @BBL X1C"\n').filamento).toBe('Bambu PETG HF');
-    expect(parseGcode('; filament_settings_id = Plain PLA\n').filamento).toBe('Plain PLA');
-  });
-
-  it('ignores non-numeric values', () => {
-    expect(parseGcode('; layer_height = abc\n; nozzle_temperature = nil\n')).toEqual({});
+  it('reads calibration objects without file extensions', async () => {
+    const parsed = await parseGcodeFile(fixture('orca-flowrate-calibration.gcode'));
+    expect(parsed.objects).toHaveLength(11);
+    expect(parsed.objects[0]).toBe('flowrate_0');
+    expect(parsed.estimatedSeconds).toBe(3600 + 17 * 60 + 43);
   });
 });
 
-describe('formatDuration', () => {
-  it('formats hours, minutes and drops seconds', () => {
-    expect(formatDuration('1h 23m 45s')).toBe('1h 23m');
-    expect(formatDuration('59m 59s')).toBe('59m');
-    expect(formatDuration('2h')).toBe('2h 0m');
-    expect(formatDuration('45s')).toBe('0m');
+describe('parseGcode with Cura files', () => {
+  it('falls back to the Cura header and start commands', async () => {
+    const parsed = await parseGcodeFile(fixture('cura-fox-head.gcode'));
+    expect(parsed).toMatchObject({
+      slicer: 'Cura',
+      slicerVersion: '3.1.0',
+      slicedAt: null,
+      objects: [],
+      estimatedSeconds: 5220,
+      layerCount: 599,
+      layerHeight: 0.1,
+      nozzleTemp: 205,
+      bedTemp: 60,
+      totalGrams: null,
+      totalLengthMm: 3013.2,
+      thumbnail: null,
+      config: {},
+    });
+    expect(parsed.filaments).toHaveLength(1);
+    expect(parsed.filaments[0]!.lengthMm).toBe(3013.2);
   });
 
-  it('folds days into hours', () => {
-    expect(formatDuration('1d 2h 3m 4s')).toBe('26h 3m');
+  it('reads Cura mesh names as objects', () => {
+    const parsed = parseGcode(';Generated with Cura_SteamEngine 5.4.0\n;MESH:cube.stl\nG1 X1\n;MESH:NONMESH\n;MESH:cube.stl\n;MESH:pin.stl\n');
+    expect(parsed.objects).toEqual(['cube.stl', 'pin.stl']);
+  });
+});
+
+describe('parseGcode with other slicers', () => {
+  it('converts PrusaSlicer UTC header times to local time and reads its config block', () => {
+    const text = [
+      '; generated by PrusaSlicer 2.7.1+linux-x64-GTK3 on 2026-07-01 at 10:00:00 UTC',
+      'M140 S60',
+      '; printing object part.stl id:0 copy 0',
+      '; estimated printing time (normal mode) = 1d 2h 3m 4s',
+      '; filament used [g] = 1.50, 2.50',
+      '; prusaslicer_config = begin',
+      '; bed_temperature = 65,70',
+      '; temperature = 215,220',
+      '; first_layer_height = 0.3',
+      '; filament_type = PETG;PLA',
+      '; filament_settings_id = "Prusament PETG";"Generic; PLA"',
+      '; prusaslicer_config = end',
+    ].join('\n');
+    const parsed = parseGcode(text, 'Europe/Madrid');
+    expect(parsed.slicer).toBe('PrusaSlicer');
+    expect(parsed.slicerVersion).toBe('2.7.1');
+    expect(parsed.slicedAt).toBe('2026-07-01T12:00:00');
+    expect(parsed.estimatedSeconds).toBe(93784);
+    expect(parsed.bedTemp).toBe(65);
+    expect(parsed.nozzleTemp).toBe(215);
+    expect(parsed.firstLayerHeight).toBe(0.3);
+    expect(parsed.totalGrams).toBe(4);
+    expect(parsed.filaments.map((f) => [f.type, f.profile, f.grams])).toEqual([
+      ['PETG', 'Prusament PETG', 1.5],
+      ['PLA', 'Generic; PLA', 2.5],
+    ]);
+    expect(parsed.config.temperature).toBe('215,220');
   });
 
-  it('rejects text without durations', () => {
-    expect(formatDuration('soon')).toBeUndefined();
+  it('reads the BambuStudio header and keeps only used filaments', () => {
+    const text = [
+      '; HEADER_BLOCK_START',
+      '; BambuStudio 01.09.00.70',
+      '; model printing time: 7m 30s; total estimated time: 13m 29s',
+      '; total layer number: 50',
+      '; HEADER_BLOCK_END',
+      '; filament used [g] = 0.00,4.20',
+      '; filament used [mm] = 0.00,1400.00',
+      '; CONFIG_BLOCK_START',
+      '; filament_type = PLA;PETG',
+      '; curr_bed_type = Textured PEI Plate',
+      '; textured_plate_temp = 65,70',
+      '; CONFIG_BLOCK_END',
+    ].join('\n');
+    const parsed = parseGcode(text);
+    expect(parsed).toMatchObject({ slicer: 'BambuStudio', slicerVersion: '01.09.00.70', estimatedSeconds: 809, layerCount: 50, bedTemp: 65 });
+    expect(parsed.filaments).toHaveLength(1);
+    expect(parsed.filaments[0]).toMatchObject({ index: 2, type: 'PETG', grams: 4.2 });
+  });
+
+  it('keeps the largest PNG thumbnail and ignores other formats', () => {
+    const png = (size: number) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(size)]).toString('base64');
+    const text = [
+      `; thumbnail begin 16x16 10`,
+      `; ${png(4)}`,
+      '; thumbnail end',
+      '; thumbnail_JPG begin 400x400 10',
+      `; ${png(8)}`,
+      '; thumbnail_JPG end',
+      '; thumbnail_PNG begin 220x124 10',
+      `; ${png(16)}`,
+      '; thumbnail_PNG end',
+    ].join('\n');
+    const parsed = parseGcode(text);
+    expect(parsed.thumbnail).toMatchObject({ width: 220, height: 124 });
+    expect(parsed.thumbnail!.png.length).toBe(20);
+  });
+
+  it('returns nulls for an empty file', () => {
+    const parsed = parseGcode('');
+    expect(parsed).toMatchObject({ slicer: null, slicedAt: null, objects: [], filaments: [], thumbnail: null, config: {} });
+  });
+});
+
+describe('parseDuration', () => {
+  it.each([
+    ['29m 54s', 1794],
+    ['1h 27m', 5220],
+    ['2d 0h 1m 0s', 172860],
+    ['nada', null],
+  ])('%s', (raw, seconds) => expect(parseDuration(raw)).toBe(seconds));
+});
+
+describe('fixtures', () => {
+  it('stay small', () => {
+    for (const name of ['orca-soporte-ventilador-30.gcode', 'orca-mercusys-soporte.gcode', 'orca-flowrate-calibration.gcode', 'cura-fox-head.gcode']) {
+      expect(readFileSync(fixture(name)).length).toBeLessThan(150 * 1024);
+    }
   });
 });
