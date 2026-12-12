@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { dayLabel, localToday } from '../../../shared/dates.ts';
 import type { TimelineItem } from '../../../shared/types/TimelineItem.ts';
-import { dataGeneration, request } from '../api.ts';
+import { dataGeneration, request, useConfig } from '../api.ts';
 import { ChipRow } from '../components/ChipRow.tsx';
 import { EventCard } from '../components/EventCard.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { LoadState } from '../components/LoadState.tsx';
+import { NewPrintSheet } from '../components/NewPrintSheet.tsx';
 import { PageHeader } from '../components/PageHeader.tsx';
 import { PrintCard } from '../components/PrintCard.tsx';
 import { SearchBox } from '../components/SearchBox.tsx';
@@ -105,6 +106,8 @@ export function TimelinePage() {
     if (saved && !saved.loading && saved.generation === dataGeneration() && Date.now() - saved.loadedAt < STALE_MS) return saved;
     return { ...initialState(), ...(saved ? { q: saved.q, filter: saved.filter, result: saved.result } : {}) };
   });
+  const [adding, setAdding] = useState(false);
+  const config = useConfig();
   const requestId = useRef(0);
   const sentinel = useRef<HTMLDivElement>(null);
   const today = localToday();
@@ -212,9 +215,10 @@ export function TimelinePage() {
         </div>
       )}
 
-      <a class="fab" href="#/impresion/nueva" aria-label="Registrar impresión">
+      <button type="button" class="fab" onClick={() => setAdding(true)} aria-label="Registrar impresión">
         <Icon d={ICONS.plus} size={30} />
-      </a>
+      </button>
+      {adding && <NewPrintSheet withPhotos={config?.immich === true} onClose={() => setAdding(false)} />}
     </>
   );
 }
