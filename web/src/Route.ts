@@ -25,5 +25,4 @@ export type Route =
   | { name: 'modelNew' }
   | { name: 'modelEdit'; id: number }
   | { name: 'printerSettings' }
-  | { name: 'soon'; title: string; tab: Tab; back: string }
   | { name: 'notFound' };

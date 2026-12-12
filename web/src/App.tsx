@@ -1,7 +1,6 @@
 import { Footer } from './components/Footer.tsx';
 import { TabBar } from './components/TabBar.tsx';
 import { ComparePage } from './pages/ComparePage.tsx';
-import { ComingSoonPage } from './pages/ComingSoonPage.tsx';
 import { EditPrintPage } from './pages/EditPrintPage.tsx';
 import { EventFormPage } from './pages/EventFormPage.tsx';
 import { FilamentPage } from './pages/FilamentPage.tsx';
@@ -70,8 +69,6 @@ function Page({ route }: { route: Route }) {
       return <ModelFormPage key={route.id} id={route.id} />;
     case 'printerSettings':
       return <PrinterSettingsPage />;
-    case 'soon':
-      return <ComingSoonPage title={route.title} back={route.back} />;
     case 'notFound':
       return <NotFoundPage />;
   }
