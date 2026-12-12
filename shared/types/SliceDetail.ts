@@ -1,0 +1,46 @@
+import type { ModelLink } from './ModelLink.ts';
+import type { ModelSummary } from './ModelSummary.ts';
+import type { PrintSummary } from './PrintSummary.ts';
+import type { SliceFilament } from './SliceFilament.ts';
+
+/** Response of `GET /api/slices/:id`: every stored column except the thumbnail bytes. */
+export interface SliceDetail {
+  id: number;
+  hash: string;
+  path: string;
+  fileName: string;
+  size: number | null;
+  mtimeMs: number | null;
+  slicedAt: string;
+  slicedAtSource: 'header' | 'mtime';
+  slicer: string | null;
+  slicerVersion: string | null;
+  objects: string[];
+  estimatedSeconds: number | null;
+  layerCount: number | null;
+  layerHeight: number | null;
+  firstLayerHeight: number | null;
+  nozzleTemp: number | null;
+  bedTemp: number | null;
+  nozzleDiameter: number | null;
+  filaments: SliceFilament[];
+  totalGrams: number | null;
+  totalLengthMm: number | null;
+  totalCost: number | null;
+  printerProfile: string | null;
+  processProfile: string | null;
+  hasThumbnail: boolean;
+  thumbnailWidth: number | null;
+  thumbnailHeight: number | null;
+  config: Record<string, string>;
+  modelId: number | null;
+  modelLink: ModelLink;
+  modelLinkReason: string | null;
+  isCalibration: boolean;
+  missingSince: string | null;
+  firstSeen: string | null;
+  lastSeen: string | null;
+  remindedAt: string | null;
+  model: ModelSummary | null;
+  prints: PrintSummary[];
+}

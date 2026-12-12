@@ -1,0 +1,23 @@
+import type { ModelLink } from './ModelLink.ts';
+
+/** The slice fields lists and side by side comparisons need. */
+export interface SliceSummary {
+  id: number;
+  fileName: string;
+  path: string;
+  slicedAt: string;
+  slicer: string | null;
+  objects: string[];
+  estimatedSeconds: number | null;
+  layerHeight: number | null;
+  nozzleTemp: number | null;
+  bedTemp: number | null;
+  totalGrams: number | null;
+  filamentTypes: string[];
+  hasThumbnail: boolean;
+  isCalibration: boolean;
+  missing: boolean;
+  modelId: number | null;
+  modelLink: ModelLink;
+  printCount: number;
+}
