@@ -1,27 +1,70 @@
 # printlog
 
-Self-hosted, mobile-first diary of 3D prints. printlog indexes a library folder of sliced G-code and model files (read-only), extracts everything the slicer wrote into each G-code (times, filament, temperatures, objects, thumbnail and the full settings), links every slice to its model and serves a web app to browse slices, models, prints and series.
+Self-hosted, mobile-first diary of 3D prints, for a printer with no network connection: slice in OrcaSlicer, drop the G-code on the NAS, print from the SD card and log the attempt from the phone. printlog indexes the library folder read-only, reads everything the slicer wrote into each G-code and links every slice to its model.
 
-## What it does
+<table>
+  <tr>
+    <td width="33%" align="center"><img src="docs/screenshots/diary.png" alt="Diary timeline"><br><sub>Diary: prints, new slices and printer events by day</sub></td>
+    <td width="33%" align="center"><img src="docs/screenshots/slice.png" alt="Slice page"><br><sub>Slice: thumbnail, slicer data and settings</sub></td>
+    <td width="33%" align="center"><img src="docs/screenshots/toolpath.png" alt="Toolpath viewer, dark"><br><sub>Toolpath viewer with a layer slider (dark)</sub></td>
+  </tr>
+  <tr>
+    <td width="33%" align="center"><img src="docs/screenshots/model-viewer.png" alt="STL viewer"><br><sub>Model files in a 3D viewer</sub></td>
+    <td width="33%" align="center"><img src="docs/screenshots/compare.png" alt="Slice comparison"><br><sub>Compare the settings of two slices</sub></td>
+    <td width="33%" align="center"><img src="docs/screenshots/register-print.png" alt="Register print form"><br><sub>Register a print in a few taps</sub></td>
+  </tr>
+  <tr>
+    <td width="33%" align="center"><img src="docs/screenshots/series.png" alt="Series page"><br><sub>Series: attempts side by side</sub></td>
+    <td width="33%" align="center"><img src="docs/screenshots/filament.png" alt="Filament tab, dark"><br><sub>Filament: spools and where it went (dark)</sub></td>
+    <td width="33%" align="center"><img src="docs/screenshots/spool.png" alt="Spool page"><br><sub>Spool: remaining weight and cost</sub></td>
+  </tr>
+</table>
 
-- **Diary**: one timeline of prints, slices not printed yet and printer events (maintenance, calibration, mods), grouped by day, with search and filters.
-- **Slices**: thumbnail, slicer data, filament per extruder, profiles and the full settings block of every G-code; toolpath viewer with a layer slider; side by side comparison of the settings of two slices (what changed between version 3 and 4 of a part).
-- **Models**: every model folder or file of the library with its files (3D viewer for STL, 3MF and OBJ), slices, prints, source URL, author, license and notes.
-- **Prints**: one entry per attempt of a slice, with start time, result, defects, rating, grams used, spool, notes, conclusion, calibration values and a short code to write on calibration pieces. A print can be started from a slice or from a photo (the most recent slice before the photo is suggested).
-- **Photos stay in Immich**: printlog stores asset ids only and proxies thumbnails and full images. When registering a print it suggests the photos taken during and after the print; photos taken from the app are uploaded to Immich and added to an album.
-- **Series**: several attempts with one goal (tuning retraction, versions of a part) shown side by side.
-- **Filament**: spools with brand, material, colour, weight and price; each print subtracts its grams (the slice estimate unless edited), with remaining weight, cost and where the filament went (by model, by series, wasted on failed prints).
-- **Printer settings history** from calibration prints, and optional ntfy reminders to log how a slice turned out.
+<sub>Screenshots use demo prints on a real library. The UI is in Spanish.</sub>
+
+## Features
+
+- **Diary:** one timeline of prints, slices not printed yet and printer events (maintenance, calibration, mods), grouped by day, with search and filters.
+- **Slices:** thumbnail, times, filament per extruder, profiles and the full settings block; toolpath viewer with a layer slider; side by side comparison of two slices.
+- **Models:** every model folder or file with its slices, prints, source URL, author, license and notes; 3D viewer for STL, 3MF and OBJ.
+- **Prints:** one entry per attempt with result, defects, rating, grams, spool, notes, conclusion and calibration values. Start one from a slice or from a photo (the latest slice before the photo is suggested).
+- **Photos stay in Immich:** only asset ids are stored; thumbnails are proxied, photos taken during and after the print are suggested, and photos taken in the app are uploaded to an album.
+- **Series:** several attempts with one goal (tuning retraction, versions of a part) side by side.
+- **Filament:** spools with brand, material, colour, weight and price; each print subtracts its grams (the slice estimate unless edited), with remaining weight, cost and waste on failed prints.
+- **Extras:** printer settings history from calibration prints and optional ntfy reminders to log how a slice turned out.
+
+## Quick start
+
+```yaml
+services:
+  printlog:
+    image: ghcr.io/christt105/printlog:latest
+    network_mode: bridge
+    restart: unless-stopped
+    ports:
+      - "8131:8080"
+    environment:
+      TZ: Europe/Madrid
+      FILEBROWSER_BASE_URL: http://nas.example:8900/files/3D
+      IMMICH_URL: http://immich.example:2283
+      IMMICH_API_KEY: ${IMMICH_API_KEY}
+    volumes:
+      - /path/to/31_3D_Modeling_Printing:/library:ro
+      - ./data:/data
+```
+
+The image runs as the `node` user (uid 1000), so `./data` must be writable by it.
+
+The image runs as the `node` user (uid 1000), so `./data` must be writable by it.
 
 ## How the library is read
 
-- Every `.gcode` file anywhere in the library is a slice. OrcaSlicer, PrusaSlicer, BambuStudio and Cura files are understood.
-- Files with model extensions (`stl`, `3mf`, `obj`, `step`, `scad`, `fcstd`, ...) inside `MODEL_DIRS` are model files. In `FOLDER_MODEL_DIRS` each first-level folder is one model; elsewhere each viewable file is its own model.
-- Files are identified by the SHA-256 of their content, so renaming or moving a file keeps its history. Files that disappear are flagged as missing, never deleted. New or changed files are only read once their size and modification time have been stable for `STABLE_SECONDS`, so files still being copied over Samba are skipped.
-- Each slice is linked automatically to a model by object name, file name or folder name. A link set by hand is never overwritten.
+- Every `.gcode` file anywhere in the library is a slice (OrcaSlicer, PrusaSlicer, BambuStudio and Cura).
+- Model extensions (`stl`, `3mf`, `obj`, `step`, `scad`, `fcstd`, ...) inside `MODEL_DIRS` are model files. In `FOLDER_MODEL_DIRS` each first-level folder is one model; elsewhere each viewable file is its own model.
+- Files are identified by the SHA-256 of their content, so renaming or moving keeps the history. Missing files are flagged, never deleted. New or changed files are read once stable for `STABLE_SECONDS`, so files still being copied over Samba are skipped.
+- Each slice is linked to a model by object name, file name or folder name; a link set by hand is never overwritten.
 - Calibration prints (OrcaSlicer `.drc` objects, towers, flow rate, retraction, temperature) are flagged.
-
-The library is scanned at start and then every `SCAN_INTERVAL_SECONDS`. Nothing is ever written to it.
+- The library is scanned at start and every `SCAN_INTERVAL_SECONDS`. Nothing is ever written to it.
 
 ## Configuration
 
@@ -44,42 +87,22 @@ The library is scanned at start and then every `SCAN_INTERVAL_SECONDS`. Nothing 
 | `REMINDER_AFTER_HOURS` | `6` | Hours after a slice is first seen before the reminder is sent. |
 | `TZ` | `Europe/Madrid` | Time zone of the local times shown in the diary. |
 
-## Docker Compose
+## Immich
 
-```yaml
-services:
-  printlog:
-    image: ghcr.io/christt105/printlog:latest
-    network_mode: bridge
-    restart: unless-stopped
-    ports:
-      - "8131:8080"
-    environment:
-      TZ: Europe/Madrid
-      FILEBROWSER_BASE_URL: http://nas.example:8900/files/3D
-      IMMICH_URL: http://immich.example:2283
-      IMMICH_API_KEY: ${IMMICH_API_KEY}
-    volumes:
-      - /path/to/31_3D_Modeling_Printing:/library:ro
-      - ./data:/data
-```
-
-The image runs as the `node` user (uid 1000), so `./data` must be writable by it.
+Create an API key with `asset.read`, `asset.view`, `asset.upload`, `album.read`, `album.create` and `albumAsset.create`.
 
 ## Importing the old Obsidian diary
 
-A one-off importer reads the print and model notes of the old diary after the scanner has indexed the library (it runs one scan first if the database has no slices):
+A one-off importer reads the print and model notes of the old diary after the scanner has indexed the library (it runs one scan first if the database has no slices). It reads the same environment as the server.
 
 ```
 docker exec printlog node --disable-warning=ExperimentalWarning server/import-obsidian.ts \
   --prints <dir> --models <dir> [--photo-map <json>] [--upload-missing] [--dry-run] [--no-album]
 ```
 
-It reads the same environment as the server (`DATA_DIR`, `LIBRARY_DIR`, `IMMICH_*`, `TZ`). Model notes fill empty fields of matching models and create the missing ones. Print notes become prints linked to a slice (by `gcode` name, else the latest slice of the note's model sliced by the print date) and to Immich photos (photo map, then EXIF time, then file name, optionally an upload). Photos are never copied. Re-running creates nothing new. `--dry-run` writes nothing and `--no-album` skips adding photos to the Immich album.
-
-## Immich
-
-Create an API key with `asset.read`, `asset.view`, `asset.upload`, `album.read`, `album.create` and `albumAsset.create`.
+- Model notes fill empty fields of matching models and create the missing ones.
+- Print notes become prints linked to a slice (by `gcode` name, else the latest slice of the note's model sliced by the print date) and to Immich photos (photo map, then EXIF time, then file name, optionally an upload). Photos are never copied.
+- Re-running creates nothing new. `--dry-run` writes nothing; `--no-album` skips the Immich album.
 
 ## Releases
 
