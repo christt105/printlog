@@ -1,0 +1,17 @@
+export type DefectId =
+  | 'stringing'
+  | 'overextrusion'
+  | 'underextrusion'
+  | 'first_layer'
+  | 'adhesion'
+  | 'warping'
+  | 'layer_shift'
+  | 'layer_separation'
+  | 'blobs'
+  | 'elephant_foot'
+  | 'bridging'
+  | 'overhangs'
+  | 'supports'
+  | 'clog'
+  | 'dimensions'
+  | 'surface';
