@@ -1314,7 +1314,7 @@ pre {
   border-radius: 0;
 }
 
-.viewer {
+.photo-viewer {
   position: fixed;
   inset: 0;
   z-index: 30;
@@ -1324,25 +1324,25 @@ pre {
   color: #fff;
 }
 
-.viewer header {
+.photo-viewer header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: max(8px, env(safe-area-inset-top)) 8px 8px;
 }
 
-.viewer .icon-button {
+.photo-viewer .icon-button {
   color: #fff;
 }
 
-.viewer-body {
+.photo-viewer-body {
   flex: 1;
   display: grid;
   place-items: center;
   min-height: 0;
 }
 
-.viewer-body img {
+.photo-viewer-body img {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
