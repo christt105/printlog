@@ -79,6 +79,10 @@ describe('toPrintInput', () => {
     });
   });
 
+  it('lets an old print without slice nor model be saved when the slice is not required', () => {
+    expect(toPrintInput({ ...base, sliceId: null }, false)).toMatchObject({ input: { sliceId: null, modelId: null } });
+  });
+
   it('keeps the model of a print without slice', () => {
     expect(toPrintInput({ ...base, sliceId: null, modelId: 9 })).toMatchObject({ input: { sliceId: null, modelId: 9 } });
   });
@@ -106,6 +110,31 @@ describe('stateFromPrint', () => {
     expect(state).toMatchObject({ modelId: 3, seriesId: 5, grams: '3,5', calibrationOn: true, photos: [{ id: 'a', takenAt: '2026-11-27T18:48:02' }] });
     expect(toPrintInput(state)).toMatchObject({
       input: { sliceId: null, modelId: 3, gramsUsed: 3.5, calibration: { parameter: 'Temperatura', from: 195, to: 215, chosen: 205, unit: '°C' } },
+    });
+  });
+});
+
+describe('stateFromPrint on a calibration slice', () => {
+  it('opens the calibration block with a guess from the file name', () => {
+    const print = {
+      sliceId: 20,
+      spoolId: null,
+      startedAt: '2026-11-22T10:00:00',
+      result: null,
+      defects: [],
+      rating: null,
+      gramsUsed: null,
+      notes: '',
+      conclusion: '',
+      calibration: null,
+      photos: [],
+      model: null,
+      series: null,
+      slice: { fileName: 'temperature_tower_195-215.gcode', isCalibration: true },
+    } as unknown as PrintDetail;
+    expect(stateFromPrint(print)).toMatchObject({
+      calibrationOn: true,
+      calibration: { parameter: 'Temperatura', from: '195', to: '215', chosen: '', unit: '°C' },
     });
   });
 });

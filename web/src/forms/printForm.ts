@@ -1,3 +1,4 @@
+import { guessCalibration } from '../../../shared/calibration/guessCalibration.ts';
 import type { PrintCalibration } from '../../../shared/types/PrintCalibration.ts';
 import type { PrintDetail } from '../../../shared/types/PrintDetail.ts';
 import type { PrintInput } from '../../../shared/types/PrintInput.ts';
@@ -19,8 +20,9 @@ export function calibrationDraft(calibration: PrintCalibration | null): Calibrat
   };
 }
 
-/** Form state of an existing print. */
+/** Form state of an existing print; a calibration slice without calibration data gets a guess from its file name. */
 export function stateFromPrint(print: PrintDetail): PrintFormState {
+  const guess = print.calibration === null && print.slice?.isCalibration ? guessCalibration(print.slice.fileName) : null;
   return {
     sliceId: print.sliceId,
     modelId: print.sliceId === null ? (print.model?.id ?? null) : null,
@@ -33,16 +35,19 @@ export function stateFromPrint(print: PrintDetail): PrintFormState {
     grams: numberInputValue(print.gramsUsed),
     notes: print.notes,
     conclusion: print.conclusion,
-    calibrationOn: print.calibration !== null,
-    calibration: calibrationDraft(print.calibration),
+    calibrationOn: print.calibration !== null || print.slice?.isCalibration === true,
+    calibration: calibrationDraft(print.calibration ?? guess),
     photos: print.photos.map((p) => ({ id: p.assetId, takenAt: p.takenAt })),
   };
 }
 
-/** Turns the form into the API body, or says which fields are wrong. */
-export function toPrintInput(state: PrintFormState): { input: PrintInput } | { errors: Partial<Record<PrintFormField, string>> } {
+/** Turns the form into the API body, or says which fields are wrong; `requireSlice` is off for old prints saved without one. */
+export function toPrintInput(
+  state: PrintFormState,
+  requireSlice = true,
+): { input: PrintInput } | { errors: Partial<Record<PrintFormField, string>> } {
   const errors: Partial<Record<PrintFormField, string>> = {};
-  if (state.sliceId === null && state.modelId === null) errors.slice = 'Elige un laminado';
+  if (requireSlice && state.sliceId === null && state.modelId === null) errors.slice = 'Elige un laminado';
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(state.startedAt)) errors.startedAt = 'Pon la fecha y la hora';
   const grams = parseNumberInput(state.grams);
   if (grams !== null && (Number.isNaN(grams) || grams < 0)) errors.grams = 'Pon un número de gramos, por ejemplo 12,5';

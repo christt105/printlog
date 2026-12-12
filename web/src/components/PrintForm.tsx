@@ -111,13 +111,15 @@ export function PrintForm({ print, initial }: Props) {
 
   function showErrors(next: Partial<Record<PrintFormField, string>>) {
     setErrors(next);
-    requestAnimationFrame(() => document.querySelector('.form-field.invalid, .form-error, .field-error')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    requestAnimationFrame(() =>
+      document.querySelector('.form-field.invalid, .form-error, .field-error')?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+    );
   }
 
   async function save(e: Event) {
     e.preventDefault();
     if (saving || uploading > 0) return;
-    const parsed = toPrintInput(state);
+    const parsed = toPrintInput(state, print === null || print.sliceId !== null || print.model !== null);
     if ('errors' in parsed) return showErrors(parsed.errors);
     setSaving(true);
     setErrors({});
