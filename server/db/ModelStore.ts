@@ -2,7 +2,9 @@ import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { VIEWABLE_EXTENSIONS } from '../../shared/modelFormats.ts';
 import type { ModelRef } from '../../shared/types/ModelRef.ts';
 import type { ModelSummary } from '../../shared/types/ModelSummary.ts';
+import type { ModelInput } from '../../shared/types/ModelInput.ts';
 import { escapeLike } from './escapeLike.ts';
+import { NOW_SQL } from './NowSql.ts';
 import type { ModelRow } from './ModelRow.ts';
 import type { ModelSummaryRow } from './ModelSummaryRow.ts';
 import { parseJson } from './parseJson.ts';
@@ -41,6 +43,33 @@ export class ModelStore {
 
   create(folder: string | null, name: string): number {
     return Number(this.db.prepare('INSERT INTO models (folder, name) VALUES (?, ?)').run(folder, name).lastInsertRowid);
+  }
+
+  /** Creates a model without a library folder. */
+  createManual(input: ModelInput & { name: string }): number {
+    const id = this.create(null, input.name);
+    this.update(id, input, true);
+    return id;
+  }
+
+  /** Updates the editable fields; the name changes only for models without a folder. */
+  update(id: number, input: ModelInput, renamable: boolean): boolean {
+    const result = this.db
+      .prepare(
+        `UPDATE models SET name = ?, notes = ?, source_url = ?, author = ?, license = ?, tags = ?, status = ?, updated_at = ${NOW_SQL}
+         WHERE id = ?`,
+      )
+      .run(
+        renamable && input.name !== undefined ? input.name : (this.row(id)?.name ?? ''),
+        input.notes,
+        input.sourceUrl,
+        input.author,
+        input.license,
+        JSON.stringify(input.tags),
+        input.status,
+        id,
+      );
+    return Number(result.changes) > 0;
   }
 
   /** Moves a model to a new folder, renaming it only when `name` is given. */

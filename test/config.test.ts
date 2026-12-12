@@ -20,6 +20,8 @@ describe('loadConfig', () => {
       ntfyUrl: null,
       ntfyTopic: null,
       ntfyToken: null,
+      publicUrl: null,
+      reminderAfterHours: 6,
       timeZone: 'Europe/Madrid',
       version: 'dev',
     });

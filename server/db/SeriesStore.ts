@@ -1,6 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { SeriesRef } from '../../shared/types/SeriesRef.ts';
 import type { SeriesSummary } from '../../shared/types/SeriesSummary.ts';
+import type { SeriesInput } from '../../shared/types/SeriesInput.ts';
+import { NOW_SQL } from './NowSql.ts';
 import { placeholders } from './placeholders.ts';
 import type { SeriesRow } from './SeriesRow.ts';
 import type { SeriesSummaryRow } from './SeriesSummaryRow.ts';
@@ -49,5 +51,22 @@ export class SeriesStore {
       .prepare(`SELECT id, name FROM series WHERE id IN (${placeholders(unique.length)})`)
       .all(...unique) as unknown as SeriesRef[];
     return new Map(rows.map((r) => [r.id, { id: r.id, name: r.name }]));
+  }
+
+  create(input: SeriesInput): number {
+    const result = this.db.prepare('INSERT INTO series (name, goal, conclusion) VALUES (?, ?, ?)').run(input.name, input.goal, input.conclusion);
+    return Number(result.lastInsertRowid);
+  }
+
+  update(id: number, input: SeriesInput): boolean {
+    const result = this.db
+      .prepare(`UPDATE series SET name = ?, goal = ?, conclusion = ?, updated_at = ${NOW_SQL} WHERE id = ?`)
+      .run(input.name, input.goal, input.conclusion, id);
+    return Number(result.changes) > 0;
+  }
+
+  /** Deletes the series; its prints stay and lose their series. */
+  delete(id: number): boolean {
+    return Number(this.db.prepare('DELETE FROM series WHERE id = ?').run(id).changes) > 0;
   }
 }

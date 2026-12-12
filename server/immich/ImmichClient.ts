@@ -66,6 +66,10 @@ export class ImmichClient {
     return assets;
   }
 
+  async asset(id: string): Promise<ImmichAsset> {
+    return toAsset(await this.json<AssetDto>(`/assets/${encodeURIComponent(id)}`));
+  }
+
   async findByFileName(fileName: string): Promise<ImmichAsset[]> {
     const result = await this.json<SearchResult>('/search/metadata', {
       method: 'POST',

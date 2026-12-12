@@ -3,9 +3,11 @@ import type { ModelLink } from '../../shared/types/ModelLink.ts';
 import type { SliceDetail } from '../../shared/types/SliceDetail.ts';
 import type { SliceFilament } from '../../shared/types/SliceFilament.ts';
 import type { SliceSummary } from '../../shared/types/SliceSummary.ts';
+import type { SliceTime } from '../photos/SliceTime.ts';
 import type { NewSlice } from './NewSlice.ts';
 import { parseJson } from './parseJson.ts';
 import { placeholders } from './placeholders.ts';
+import type { ReminderCandidate } from './ReminderCandidate.ts';
 import type { SliceLinkState } from './SliceLinkState.ts';
 import type { SliceLocation } from './SliceLocation.ts';
 import type { SliceRow } from './SliceRow.ts';
@@ -55,6 +57,38 @@ export class SliceStore {
 
   row(id: number): SliceRow | null {
     return this.rows('s.id = ?', [id])[0] ?? null;
+  }
+
+  /** Id and slice time of every slice present in the library, for matching photos to slices. */
+  times(): SliceTime[] {
+    const rows = this.db
+      .prepare('SELECT id, sliced_at FROM slices WHERE missing_since IS NULL')
+      .all() as unknown as { id: number; sliced_at: string | null }[];
+    return rows.map((r) => ({ id: r.id, slicedAt: r.sliced_at }));
+  }
+
+  /** Slices first seen in `[newerThan, olderThan]` (UTC ISO) that were never printed or reminded about, calibration excluded. */
+  reminderCandidates(newerThan: string, olderThan: string): ReminderCandidate[] {
+    return this.db
+      .prepare(
+        `SELECT s.id, s.file_name FROM slices s
+         WHERE s.reminded_at IS NULL AND s.is_calibration = 0 AND s.missing_since IS NULL
+           AND s.first_seen > ? AND s.first_seen <= ?
+           AND NOT EXISTS (SELECT 1 FROM prints p WHERE p.slice_id = s.id)
+         ORDER BY s.first_seen, s.id`,
+      )
+      .all(newerThan, olderThan) as unknown as ReminderCandidate[];
+  }
+
+  markReminded(id: number, now: string): void {
+    this.db.prepare('UPDATE slices SET reminded_at = ? WHERE id = ?').run(now, id);
+  }
+
+  /** Marks every slice not yet reminded as reminded, so slices that predate the reminders are never announced. */
+  /** Marks every slice not reminded yet as reminded and returns how many slices exist in total. */
+  markAllReminded(now: string): number {
+    this.db.prepare('UPDATE slices SET reminded_at = ? WHERE reminded_at IS NULL').run(now);
+    return Number((this.db.prepare('SELECT COUNT(*) AS n FROM slices').get() as { n: number }).n);
   }
 
   /** Summaries keyed by id, for hydrating prints and timeline items. */

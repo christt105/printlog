@@ -1,4 +1,5 @@
 import type { DefectId } from './types/DefectId.ts';
+import type { EventKind } from './types/EventKind.ts';
 import type { PrintResult } from './types/PrintResult.ts';
 
 export const RESULT_LABELS: Record<PrintResult, string> = {
@@ -44,4 +45,17 @@ export function resultLabel(result: PrintResult | null): string {
 
 export function defectLabel(defect: DefectId): string {
   return DEFECT_LABELS[defect];
+}
+
+export const EVENT_KIND_LABELS: Record<EventKind, string> = {
+  maintenance: 'Mantenimiento',
+  calibration: 'Calibración',
+  mod: 'Modificación',
+  other: 'Otro',
+};
+
+export const EVENT_KINDS = Object.keys(EVENT_KIND_LABELS) as EventKind[];
+
+export function isEventKind(value: unknown): value is EventKind {
+  return typeof value === 'string' && Object.hasOwn(EVENT_KIND_LABELS, value);
 }

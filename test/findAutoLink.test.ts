@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { findAutoLink } from '../server/scanner/findAutoLink.ts';
 import type { LinkCandidate } from '../server/scanner/LinkCandidate.ts';
 import { normalizeName } from '../server/scanner/normalizeName.ts';
-import { stripSlicerSuffix } from '../server/scanner/stripSlicerSuffix.ts';
+import { stripLegacyPrefix, stripSlicerSuffix } from '../server/scanner/stripSlicerSuffix.ts';
 
 const candidate = (modelId: number, name: string, fileStems: string[], preferred = true): LinkCandidate => ({ modelId, name, fileStems, preferred });
 
@@ -40,5 +40,13 @@ describe('findAutoLink', () => {
       modelId: 1,
       reason: 'object:temperature_tower.drc',
     });
+  });
+
+  it('strips the legacy A_ prefix and links by it only as a fallback', () => {
+    expect(stripLegacyPrefix('A_CorasonPaLore')).toBe('CorasonPaLore');
+    expect(stripLegacyPrefix('Anet_base')).toBe('Anet_base');
+    const candidates = [candidate(1, 'CorasonPaLore', ['CorasonPaLore']), candidate(2, 'A_Frame', ['A_Frame'])];
+    expect(findAutoLink({ path: 'x/A_CorasonPaLore.gcode', objects: [] }, candidates)).toEqual({ modelId: 1, reason: 'file:CorasonPaLore' });
+    expect(findAutoLink({ path: 'x/A_Frame.gcode', objects: [] }, candidates)!.modelId).toBe(2);
   });
 });

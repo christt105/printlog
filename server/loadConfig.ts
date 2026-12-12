@@ -39,6 +39,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ntfyUrl: text(env.NTFY_URL),
     ntfyTopic: text(env.NTFY_TOPIC),
     ntfyToken: text(env.NTFY_TOKEN),
+    publicUrl: text(env.PUBLIC_URL)?.replace(/\/+$/, '') ?? null,
+    reminderAfterHours: seconds(env.REMINDER_AFTER_HOURS, 6, 'REMINDER_AFTER_HOURS'),
     timeZone: text(env.TZ) ?? 'Europe/Madrid',
     version: text(env.APP_VERSION) ?? 'dev',
   };
