@@ -97,6 +97,7 @@ export function PrintFromPhotoPage() {
         assets={assets}
         error={error}
         selected={[]}
+        checkable={false}
         onToggle={setPhoto}
         empty={day ? 'Ese día no hay fotos.' : `No hay fotos de los últimos ${RECENT_DAYS} días. Elige un día arriba.`}
         referenceDay={day ?? today}

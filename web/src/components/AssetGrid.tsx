@@ -8,10 +8,12 @@ interface Props {
   onToggle: (asset: ImmichAsset) => void;
   empty: string;
   referenceDay: string | null;
+  /** Shows selection marks; off when a tap picks one photo and moves on. */
+  checkable?: boolean;
 }
 
 /** Grid of Immich photos to pick from, with its loading, error and empty states. */
-export function AssetGrid({ assets, error, selected, onToggle, empty, referenceDay }: Props) {
+export function AssetGrid({ assets, error, selected, onToggle, empty, referenceDay, checkable = true }: Props) {
   if (error) return <p class="field-error">{error}</p>;
   if (!assets) return <div class="photo-grid loading" aria-busy="true" aria-label="Cargando fotos" />;
   if (assets.length === 0) return <p class="form-hint">{empty}</p>;
@@ -24,6 +26,7 @@ export function AssetGrid({ assets, error, selected, onToggle, empty, referenceD
           takenAt={a.takenAt}
           referenceDay={referenceDay}
           selected={selected.includes(a.id)}
+          checkable={checkable}
           onToggle={() => onToggle(a)}
         />
       ))}

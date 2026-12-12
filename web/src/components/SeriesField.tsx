@@ -17,14 +17,16 @@ export function SeriesField({ id, series, value, onChange }: Props) {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [created, setCreated] = useState<SeriesSummary[]>([]);
 
   async function create() {
     if (!name.trim() || busy) return;
     setBusy(true);
     setError(null);
     try {
-      const created = await createSeries({ name: name.trim(), goal: '', conclusion: '' });
-      onChange(created.id);
+      const saved = await createSeries({ name: name.trim(), goal: '', conclusion: '' });
+      setCreated((list) => [...list, saved]);
+      onChange(saved.id);
       setCreating(false);
       setName('');
     } catch (err) {
@@ -34,7 +36,10 @@ export function SeriesField({ id, series, value, onChange }: Props) {
     }
   }
 
-  const sorted = [...series].sort((a, b) => (b.lastPrintAt ?? b.createdAt).localeCompare(a.lastPrintAt ?? a.createdAt));
+  const known = new Set(series.map((s) => s.id));
+  const sorted = [...series, ...created.filter((s) => !known.has(s.id))].sort((a, b) =>
+    (b.lastPrintAt ?? b.createdAt).localeCompare(a.lastPrintAt ?? a.createdAt),
+  );
 
   return (
     <>
