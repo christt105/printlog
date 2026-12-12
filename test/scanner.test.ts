@@ -80,16 +80,19 @@ describe('library scanner', () => {
   it('flags a vanished G-code as missing and clears the flag when it comes back', async () => {
     const content = gcode({ salt: 'x' });
     lib.write('31.04_Impresiones/x.gcode', content);
+    lib.write('31.04_Impresiones/stays.gcode', gcode({ salt: 'stays' }));
     await lib.scanner.scan();
     lib.remove('31.04_Impresiones/x.gcode');
     expect(await lib.scanner.scan()).toMatchObject({ missingSlices: 1 });
-    expect(sliceRows()[0]!.missing_since).not.toBeNull();
+    expect(sliceRows().find((s) => s.file_name === 'x.gcode')!.missing_since).not.toBeNull();
     expect(await lib.scanner.scan()).toMatchObject({ missingSlices: 0 });
 
     lib.write('31.04_Impresiones/otra carpeta/x.gcode', content);
     expect(await lib.scanner.scan()).toMatchObject({ movedSlices: 1, newSlices: 0 });
-    expect(sliceRows()).toHaveLength(1);
-    expect(sliceRows()[0]!.missing_since).toBeNull();
+    expect(sliceRows().map((s) => [s.path, s.missing_since]).sort()).toEqual([
+      ['31.04_Impresiones/otra carpeta/x.gcode', null],
+      ['31.04_Impresiones/stays.gcode', null],
+    ]);
   });
 
   it('indexes a copy of the same G-code once and does not hash it again', async () => {
@@ -137,6 +140,14 @@ describe('library scanner', () => {
     expect(await lib.scanner.scan()).toMatchObject({ newSlices: 0, pending: 1 });
     now += 61_000;
     expect(await lib.scanner.scan()).toMatchObject({ newSlices: 1, pending: 0, hashed: 1 });
+  });
+
+  it('does not flag anything missing when the library looks empty, as an unmounted share would', async () => {
+    lib.write('31.04_Impresiones/x.gcode', gcode());
+    await lib.scanner.scan();
+    lib.remove('31.04_Impresiones');
+    expect(await lib.scanner.scan()).toMatchObject({ complete: false, missingSlices: 0 });
+    expect(sliceRows()[0]!.missing_since).toBeNull();
   });
 
   it('refuses to scan when the library root is not there, so nothing gets flagged missing', async () => {

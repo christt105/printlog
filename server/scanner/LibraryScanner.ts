@@ -71,13 +71,14 @@ export class LibraryScanner {
     const report = emptyReport();
     const { libraryDir, modelDirs, folderModelDirs } = this.options;
     const walk = await walkLibrary(libraryDir, modelDirs, folderModelDirs, this.log);
-    report.complete = walk.complete;
+    report.complete = walk.complete && walk.gcodes.length + walk.modelFiles.length > 0;
+    if (!report.complete) this.log('Escaneo incompleto: no se marcará nada como desaparecido');
     report.gcodes = walk.gcodes.length;
     report.modelFiles = walk.modelFiles.length;
     const now = new Date(started).toISOString();
 
-    await this.scanGcodes(walk.gcodes, walk.complete, report, now);
-    await this.scanModelFiles(walk.modelFiles, walk.complete, report, now);
+    await this.scanGcodes(walk.gcodes, report.complete, report, now);
+    await this.scanModelFiles(walk.modelFiles, report.complete, report, now);
     this.gate.retain(new Set([...walk.gcodes, ...walk.modelFiles].map((e) => e.path)));
     report.pending = this.gate.pending;
     report.linkChanges = this.relink();
