@@ -488,14 +488,15 @@ button.fab {
 
 .viewer-page > div:last-child {
   display: flex;
-  flex: 1;
+  flex: 1 1 0;
   flex-direction: column;
+  min-height: 0;
 }
 
 .viewer-page .viewer {
-  flex: 1;
+  flex: 1 1 0;
   aspect-ratio: auto;
-  min-height: 320px;
+  min-height: 240px;
 }
 
 main:has(.viewer-page) {
