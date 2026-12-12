@@ -165,7 +165,14 @@ export function TimelinePage() {
 
   return (
     <>
-      <PageHeader title="Diario" />
+      <PageHeader
+        title="Diario"
+        actions={
+          <a class="icon-button" href="#/evento/nuevo" aria-label="Registrar evento">
+            <Icon d={ICONS.wrench} size={22} />
+          </a>
+        }
+      />
       <div class="filters">
         <SearchBox value={state.q} onChange={(q) => update({ q: q.trim() })} placeholder="Buscar archivo, modelo o nota" />
         <ChipRow label="Mostrar" options={FILTERS} value={state.filter} onChange={(filter) => update({ filter })} />

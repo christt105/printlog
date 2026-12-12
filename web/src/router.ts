@@ -39,9 +39,11 @@ export function parseRoute(hash: string): Route {
       if (parts.length === 1) return { name: 'models' };
       break;
     case 'modelo': {
+      if (second === 'nuevo' && parts.length === 2) return { name: 'modelNew' };
       const modelId = id(second);
       if (modelId === null) break;
       if (parts.length === 2) return { name: 'model', id: modelId };
+      if (parts.length === 3 && third === 'editar') return { name: 'modelEdit', id: modelId };
       if (parts.length === 4 && third === 'archivo' && id(fourth) !== null) return soon('Vista 3D', 'models', `/modelo/${modelId}`);
       break;
     }
@@ -56,10 +58,22 @@ export function parseRoute(hash: string): Route {
     case 'filamento':
       if (parts.length === 1) return { name: 'filament' };
       break;
-    case 'bobina':
-      if (parts.length === 2 && (second === 'nueva' || id(second) !== null)) {
-        return soon(second === 'nueva' ? 'Nueva bobina' : 'Bobina', 'filament', '/filamento');
-      }
+    case 'bobina': {
+      if (second === 'nueva' && parts.length === 2) return { name: 'spoolNew' };
+      const spoolId = id(second);
+      if (spoolId === null) break;
+      if (parts.length === 2) return { name: 'spool', id: spoolId };
+      if (parts.length === 3 && third === 'editar') return { name: 'spoolEdit', id: spoolId };
+      break;
+    }
+    case 'evento': {
+      if (second === 'nuevo' && parts.length === 2) return { name: 'eventNew' };
+      const eventId = id(second);
+      if (eventId !== null && parts.length === 3 && third === 'editar') return { name: 'eventEdit', id: eventId };
+      break;
+    }
+    case 'ajustes-impresora':
+      if (parts.length === 1) return { name: 'printerSettings' };
       break;
   }
   return { name: 'notFound' };
@@ -78,14 +92,22 @@ export function tabOf(route: Route): Tab | null {
     case 'slice':
     case 'compare':
     case 'print':
+    case 'eventNew':
+    case 'eventEdit':
       return 'diary';
     case 'models':
     case 'model':
+    case 'modelNew':
+    case 'modelEdit':
       return 'models';
     case 'seriesList':
     case 'series':
       return 'series';
     case 'filament':
+    case 'spoolNew':
+    case 'spool':
+    case 'spoolEdit':
+    case 'printerSettings':
       return 'filament';
     case 'soon':
       return route.tab;

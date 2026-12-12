@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { App } from './App.tsx';
 import './styles.css';
+import './filament.css';
 
 history.scrollRestoration = 'manual';
 render(<App />, document.getElementById('app')!);
