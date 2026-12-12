@@ -100,6 +100,12 @@ describe('library scanner', () => {
     expect(first).toMatchObject({ newSlices: 1, duplicateGcodes: 1, hashed: 2 });
     expect(await lib.scanner.scan()).toMatchObject({ newSlices: 0, duplicateGcodes: 1, hashed: 0, missingSlices: 0 });
     expect(sliceRows()).toHaveLength(1);
+
+    const original = sliceRows()[0]!.path;
+    const copy = original === '31.04_Impresiones/a.gcode' ? '31.04_Impresiones/2026-11-27 Copia/a.gcode' : '31.04_Impresiones/a.gcode';
+    lib.remove(original);
+    expect(await lib.scanner.scan()).toMatchObject({ movedSlices: 1, missingSlices: 0, hashed: 0 });
+    expect(sliceRows()).toMatchObject([{ path: copy, missing_since: null }]);
   });
 
   it('indexes a G-code whose content changed in place as a new slice and keeps the old one as missing', async () => {

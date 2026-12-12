@@ -55,7 +55,7 @@ export class LibraryScanner {
   private readonly now: () => number;
   private readonly log: (message: string) => void;
   /** Paths holding a copy of a G-code already indexed at another path, by the size and mtime they were hashed at. */
-  private readonly duplicates = new Map<string, { size: number; mtimeMs: number }>();
+  private readonly duplicates = new Map<string, { size: number; mtimeMs: number; sliceId: number }>();
 
   constructor(db: Database, stores: Stores, options: ScannerOptions) {
     this.db = db;
@@ -134,7 +134,7 @@ export class LibraryScanner {
           slices.touch(existing.id, entry.size, entry.mtimeMs);
           seen.add(existing.id);
         } else if (seen.has(existing.id) || this.stillThere(existing, entries)) {
-          this.duplicates.set(entry.path, { size: entry.size, mtimeMs: entry.mtimeMs });
+          this.duplicates.set(entry.path, { size: entry.size, mtimeMs: entry.mtimeMs, sliceId: existing.id });
           report.duplicateGcodes++;
         } else {
           const objects = slices.objects(existing.id);
@@ -166,7 +166,16 @@ export class LibraryScanner {
       report.newSlices++;
     }
 
-    for (const path of this.duplicates.keys()) if (!present.has(path)) this.duplicates.delete(path);
+    for (const [path, duplicate] of this.duplicates) {
+      if (!present.has(path)) this.duplicates.delete(path);
+      else if (!seen.has(duplicate.sliceId)) {
+        const fileName = posix.basename(path);
+        slices.relocate(duplicate.sliceId, path, fileName, duplicate.size, duplicate.mtimeMs, isCalibrationSlice(fileName, slices.objects(duplicate.sliceId)), now);
+        this.duplicates.delete(path);
+        seen.add(duplicate.sliceId);
+        report.movedSlices++;
+      }
+    }
     slices.markSeen([...seen], now);
     if (!complete) return;
     for (const l of locations) {
