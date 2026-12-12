@@ -50,7 +50,7 @@ export function makeLibrary(overrides: Partial<ScannerOptions> = {}) {
     db,
     stores,
     scanner,
-    write(path: string, content: string) {
+    write(path: string, content: string | Uint8Array) {
       mkdirSync(dirname(join(root, path)), { recursive: true });
       writeFileSync(join(root, path), content);
     },

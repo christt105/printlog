@@ -1,5 +1,6 @@
 import type { Database } from './Database.ts';
 import { EventStore } from './EventStore.ts';
+import { ImportStore } from './ImportStore.ts';
 import { MetaStore } from './MetaStore.ts';
 import { ModelFileStore } from './ModelFileStore.ts';
 import { ModelStore } from './ModelStore.ts';
@@ -18,7 +19,8 @@ export function createStores(db: Database): Stores {
   const spools = new SpoolStore(db.sqlite);
   const events = new EventStore(db.sqlite);
   const meta = new MetaStore(db.sqlite);
+  const imports = new ImportStore(db.sqlite);
   const prints = new PrintStore(db.sqlite, slices, models, series, spools);
   const timeline = new TimelineStore(db.sqlite, slices, models, prints, events);
-  return { slices, models, modelFiles, prints, series, spools, events, meta, timeline };
+  return { slices, models, modelFiles, prints, series, spools, events, meta, imports, timeline };
 }

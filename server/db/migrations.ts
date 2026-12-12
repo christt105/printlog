@@ -139,4 +139,12 @@ CREATE TABLE meta (
   value  TEXT NOT NULL
 );
 `,
+  `
+CREATE TABLE imports (
+  source       TEXT PRIMARY KEY,
+  kind         TEXT NOT NULL,
+  target_id    INTEGER NOT NULL,
+  imported_at  TEXT NOT NULL DEFAULT ${NOW}
+);
+`,
 ];

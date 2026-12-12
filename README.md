@@ -54,6 +54,17 @@ services:
 
 The image runs as the `node` user (uid 1000), so `./data` must be writable by it.
 
+## Importing the old Obsidian diary
+
+A one-off importer reads the print and model notes of the old diary after the scanner has indexed the library (it runs one scan first if the database has no slices):
+
+```
+docker exec printlog node --disable-warning=ExperimentalWarning server/import-obsidian.ts \
+  --prints <dir> --models <dir> [--photo-map <json>] [--upload-missing] [--dry-run] [--no-album]
+```
+
+It reads the same environment as the server (`DATA_DIR`, `LIBRARY_DIR`, `IMMICH_*`, `TZ`). Model notes fill empty fields of matching models and create the missing ones. Print notes become prints linked to a slice (by `gcode` name, else the latest slice of the note's model sliced by the print date) and to Immich photos (photo map, then EXIF time, then file name, optionally an upload). Photos are never copied. Re-running creates nothing new. `--dry-run` writes nothing and `--no-album` skips adding photos to the Immich album.
+
 ## Development
 
 Requires Node.js 22.18 or newer (TypeScript runs directly through type stripping).
