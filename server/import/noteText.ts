@@ -1,3 +1,5 @@
+import type { SectionSplit } from './types/SectionSplit.ts';
+
 /** Converts Obsidian wikilinks to plain text: `[[a|b]]` becomes `b`, `[[a/b#h]]` becomes `b`. */
 export function stripWikilinks(text: string): string {
   return text.replace(/!?\[\[([^\]]*)\]\]/g, (_all, inner: string) => {
@@ -24,11 +26,6 @@ export function wikilinkName(value: unknown): string | null {
 /** Removes the first H1 line. */
 export function dropTitle(body: string): string {
   return body.replace(/^\s*# .*\n?/, '');
-}
-
-export interface SectionSplit {
-  without: string;
-  section: string | null;
 }
 
 /** Cuts the H2 section whose heading matches `heading` (up to the next H1/H2 or the end). */
