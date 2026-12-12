@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ImmichAsset } from '../server/immich/ImmichAsset.ts';
+import type { ImmichAsset } from '../shared/types/ImmichAsset.ts';
 import type { ImmichLookup } from '../server/import/ImmichLookup.ts';
 import { importObsidian } from '../server/importObsidian.ts';
 import { jpegTakenAt } from './exifJpeg.ts';

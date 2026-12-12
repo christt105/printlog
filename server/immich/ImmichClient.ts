@@ -1,4 +1,4 @@
-import type { ImmichAsset } from './ImmichAsset.ts';
+import type { ImmichAsset } from '../../shared/types/ImmichAsset.ts';
 import { ImmichError } from './ImmichError.ts';
 import { addSecondsNaive, naiveToMs, normalizeLocal } from '../photos/naiveLocal.ts';
 
