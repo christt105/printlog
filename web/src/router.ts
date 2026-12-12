@@ -112,8 +112,6 @@ export function tabOf(route: Route): Tab | null {
     case 'spoolEdit':
     case 'printerSettings':
       return 'filament';
-    case 'soon':
-      return route.tab;
     case 'notFound':
       return null;
   }

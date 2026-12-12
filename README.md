@@ -2,6 +2,17 @@
 
 Self-hosted, mobile-first diary of 3D prints. printlog indexes a library folder of sliced G-code and model files (read-only), extracts everything the slicer wrote into each G-code (times, filament, temperatures, objects, thumbnail and the full settings), links every slice to its model and serves a web app to browse slices, models, prints and series.
 
+## What it does
+
+- **Diary**: one timeline of prints, slices not printed yet and printer events (maintenance, calibration, mods), grouped by day, with search and filters.
+- **Slices**: thumbnail, slicer data, filament per extruder, profiles and the full settings block of every G-code; toolpath viewer with a layer slider; side by side comparison of the settings of two slices (what changed between version 3 and 4 of a part).
+- **Models**: every model folder or file of the library with its files (3D viewer for STL, 3MF and OBJ), slices, prints, source URL, author, license and notes.
+- **Prints**: one entry per attempt of a slice, with start time, result, defects, rating, grams used, spool, notes, conclusion, calibration values and a short code to write on calibration pieces. A print can be started from a slice or from a photo (the most recent slice before the photo is suggested).
+- **Photos stay in Immich**: printlog stores asset ids only and proxies thumbnails and full images. When registering a print it suggests the photos taken during and after the print; photos taken from the app are uploaded to Immich and added to an album.
+- **Series**: several attempts with one goal (tuning retraction, versions of a part) shown side by side.
+- **Filament**: spools with brand, material, colour, weight and price; each print subtracts its grams (the slice estimate unless edited), with remaining weight, cost and where the filament went (by model, by series, wasted on failed prints).
+- **Printer settings history** from calibration prints, and optional ntfy reminders to log how a slice turned out.
+
 ## How the library is read
 
 - Every `.gcode` file anywhere in the library is a slice. OrcaSlicer, PrusaSlicer, BambuStudio and Cura files are understood.
@@ -65,6 +76,14 @@ docker exec printlog node --disable-warning=ExperimentalWarning server/import-ob
 ```
 
 It reads the same environment as the server (`DATA_DIR`, `LIBRARY_DIR`, `IMMICH_*`, `TZ`). Model notes fill empty fields of matching models and create the missing ones. Print notes become prints linked to a slice (by `gcode` name, else the latest slice of the note's model sliced by the print date) and to Immich photos (photo map, then EXIF time, then file name, optionally an upload). Photos are never copied. Re-running creates nothing new. `--dry-run` writes nothing and `--no-album` skips adding photos to the Immich album.
+
+## Immich
+
+Create an API key with `asset.read`, `asset.view`, `asset.upload`, `album.read`, `album.create` and `albumAsset.create`.
+
+## Releases
+
+CI runs typecheck, tests and the build on every pull request and publishes `ghcr.io/christt105/printlog:pr-N`. A `vX.Y.Z` tag on `main` publishes `vX.Y.Z`, `vX.Y` and `latest`. The running version is shown in the app footer.
 
 ## Development
 
