@@ -49,6 +49,7 @@ export function ModelPickerSheet({ currentModelId, manual, onPick, onClose, busy
               <span class="item-body">
                 <span class="item-title">{m.name}</span>
                 <span class="item-sub">
+                  {m.archived && 'Archivado · '}
                   {count(m.sliceCount, 'laminado', 'laminados')} · {count(m.fileCount, 'archivo', 'archivos')}
                 </span>
               </span>

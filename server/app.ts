@@ -28,7 +28,7 @@ const MODEL_CONTENT_TYPES: Record<string, string> = {
   stp: 'model/step',
 };
 
-const TIMELINE_KINDS: TimelineQuery['kind'][] = ['all', 'prints', 'slices', 'unprinted', 'discarded', 'events'];
+const TIMELINE_KINDS: TimelineQuery['kind'][] = ['all', 'prints', 'slices', 'unprinted', 'discarded', 'archived', 'events'];
 const TIMELINE_RESULTS = ['ok', 'partial', 'failed', 'pending'];
 const DEFAULT_TIMELINE_LIMIT = 50;
 const MAX_TIMELINE_LIMIT = 200;
@@ -174,11 +174,9 @@ export function createApp({ stores, libraryDir, relink, immich, immichPublicUrl,
 
   app.get('/api/models', (c) => c.json(stores.models.list(c.req.query('q') ?? '')));
 
-  app.get('/api/models/:id', (c) => {
-    const id = parseId(c.req.param('id'));
-    const row = id ? stores.models.row(id) : null;
-    if (!id || !row) return notFound(c);
-    const detail: ModelDetail = {
+  const modelDetail = (id: number): ModelDetail => {
+    const row = stores.models.row(id)!;
+    return {
       ...stores.models.summary(id)!,
       sourceUrl: row.source_url,
       author: row.author,
@@ -190,7 +188,21 @@ export function createApp({ stores, libraryDir, relink, immich, immichPublicUrl,
       slices: stores.slices.listByModel(id),
       prints: stores.prints.listByModel(id),
     };
-    return c.json(detail);
+  };
+
+  app.get('/api/models/:id', (c) => {
+    const id = parseId(c.req.param('id'));
+    if (!id || !stores.models.row(id)) return notFound(c);
+    return c.json(modelDetail(id));
+  });
+
+  app.put('/api/models/:id/archived', async (c) => {
+    const id = parseId(c.req.param('id'));
+    if (!id || !stores.models.row(id)) return notFound(c);
+    const body = (await c.req.json().catch(() => null)) as { archived?: unknown } | null;
+    if (!body || typeof body.archived !== 'boolean') return c.json({ error: 'Falta archived' }, 400);
+    stores.models.setArchived(id, body.archived, new Date().toISOString());
+    return c.json(modelDetail(id));
   });
 
   app.get('/api/model-files/:id/file', async (c) => {

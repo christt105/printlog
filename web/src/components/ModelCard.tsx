@@ -25,6 +25,7 @@ export function ModelCard({ model, currentYear }: { model: ModelSummary; current
         </div>
         <div class="badges">
           {model.lastPrintedAt && <span class="time">Impreso el {shortDate(model.lastPrintedAt, currentYear)}</span>}
+          {model.archived && <Badge>Archivado</Badge>}
           {model.kind === 'calibration' && <Badge tone="accent">Calibración</Badge>}
           {model.missing && <Badge tone="danger">Archivos no encontrados</Badge>}
           {model.status && <Badge>{model.status}</Badge>}

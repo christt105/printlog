@@ -1,7 +1,8 @@
 import type { ComponentChildren } from 'preact';
+import { useState } from 'preact/hooks';
 import { localToday } from '../../../shared/dates.ts';
 import type { ModelDetail } from '../../../shared/types/ModelDetail.ts';
-import { sliceThumbUrl, useApi } from '../api.ts';
+import { setModelArchived, sliceThumbUrl, useApi } from '../api.ts';
 import { Badge } from '../components/Badge.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { FileRow } from '../components/FileRow.tsx';
@@ -28,7 +29,9 @@ function isWebUrl(url: string): boolean {
 }
 
 export function ModelPage({ id }: { id: number }) {
-  const { data: model, error, reload } = useApi<ModelDetail>(`/api/models/${id}`);
+  const { data: model, error, reload, mutate } = useApi<ModelDetail>(`/api/models/${id}`);
+  const [archiving, setArchiving] = useState(false);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
   const currentYear = localToday().slice(0, 4);
 
   if (!model) {
@@ -39,6 +42,21 @@ export function ModelPage({ id }: { id: number }) {
       </>
     );
   }
+
+  const toggleArchived = () => {
+    setArchiving(true);
+    setArchiveError(null);
+    setModelArchived(model.id, !model.archived).then(
+      (detail) => {
+        mutate(detail);
+        setArchiving(false);
+      },
+      (err: Error) => {
+        setArchiving(false);
+        setArchiveError(err.message);
+      },
+    );
+  };
 
   const slices = [...model.slices].sort((a, b) => b.slicedAt.localeCompare(a.slicedAt) || b.id - a.id);
   const info: [string, ComponentChildren][] = [];
@@ -79,6 +97,7 @@ export function ModelPage({ id }: { id: number }) {
 
       <h2 class="detail-title">{model.name}</h2>
       <div class="badges">
+        {model.archived && <Badge>Archivado</Badge>}
         {model.kind === 'calibration' && <Badge tone="accent">Calibración</Badge>}
         {model.status && <Badge>{model.status}</Badge>}
         {model.missing && <Badge tone="danger">Archivos no encontrados</Badge>}
@@ -87,6 +106,14 @@ export function ModelPage({ id }: { id: number }) {
             {t}
           </span>
         ))}
+      </div>
+
+      <div class="discard">
+        <button class="small" onClick={toggleArchived} disabled={archiving}>
+          {model.archived ? 'Recuperar' : 'Archivar'}
+        </button>
+        <p class="muted">{model.archived ? 'Archivado: está al final de Modelos.' : 'No lo vas a imprimir: se va al final de Modelos.'}</p>
+        {archiveError && <p class="error">{archiveError}</p>}
       </div>
 
       {info.length > 0 && (

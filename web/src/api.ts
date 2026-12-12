@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import type { AppConfig } from '../../shared/types/AppConfig.ts';
+import type { ModelDetail } from '../../shared/types/ModelDetail.ts';
 import type { SliceDetail } from '../../shared/types/SliceDetail.ts';
 
 /** Fetches JSON from the API, throwing the server's Spanish error message on failure. */
@@ -108,6 +109,17 @@ export async function setSliceDiscarded(sliceId: number, discarded: boolean): Pr
   setCached(`/api/slices/${sliceId}`, detail);
   invalidate('/api/models');
   invalidate('/api/timeline');
+  return detail;
+}
+
+/** Archives a model so it drops to the end of the list, or brings it back. */
+export async function setModelArchived(modelId: number, archived: boolean): Promise<ModelDetail> {
+  const detail = await request<ModelDetail>(`/api/models/${modelId}/archived`, {
+    method: 'PUT',
+    body: JSON.stringify({ archived }),
+  });
+  setCached(`/api/models/${modelId}`, detail);
+  invalidate('/api/models');
   return detail;
 }
 

@@ -2,6 +2,7 @@ import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type { TimelineItem } from '../../shared/types/TimelineItem.ts';
 import type { EventStore } from './EventStore.ts';
 import { escapeLike } from './escapeLike.ts';
+import { archivedSql } from './archivedSql.ts';
 import type { ModelStore } from './ModelStore.ts';
 import type { PrintStore } from './PrintStore.ts';
 import type { SliceStore } from './SliceStore.ts';
@@ -14,13 +15,15 @@ export class TimelineStore {
   private readonly models: ModelStore;
   private readonly prints: PrintStore;
   private readonly events: EventStore;
+  private readonly archiveDirs: string[];
 
-  constructor(db: DatabaseSync, slices: SliceStore, models: ModelStore, prints: PrintStore, events: EventStore) {
+  constructor(db: DatabaseSync, slices: SliceStore, models: ModelStore, prints: PrintStore, events: EventStore, archiveDirs: string[] = []) {
     this.db = db;
     this.slices = slices;
     this.models = models;
     this.prints = prints;
     this.events = events;
+    this.archiveDirs = archiveDirs;
   }
 
   private printIds(query: TimelineQuery): { id: number; date: string }[] {
@@ -65,7 +68,9 @@ export class TimelineStore {
     const where: string[] = [];
     const params: SQLInputValue[] = [];
     if (query.kind === 'all' || query.kind === 'unprinted') where.push('s.discarded_at IS NULL');
+    if (query.kind === 'all' || query.kind === 'unprinted') where.push(`NOT ${archivedSql('s', this.archiveDirs)}`);
     if (query.kind === 'discarded') where.push('s.discarded_at IS NOT NULL');
+    if (query.kind === 'archived') where.push(archivedSql('s', this.archiveDirs));
     if (query.kind === 'all' || query.kind === 'unprinted') where.push('NOT EXISTS (SELECT 1 FROM prints p WHERE p.slice_id = s.id)');
     if (query.modelId !== null) {
       where.push('s.model_id = ?');

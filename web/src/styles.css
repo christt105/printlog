@@ -1482,3 +1482,18 @@ pre {
   background: var(--surface-2);
   font-size: 0.85em;
 }
+
+.archived-models {
+  margin-top: 16px;
+}
+
+.archived-models summary {
+  cursor: pointer;
+  padding: 12px 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.archived-models .stack {
+  margin-top: 4px;
+}

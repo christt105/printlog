@@ -96,10 +96,11 @@ export function SlicePage({ id }: { id: number }) {
         {folder ? <PathText path={folder} /> : <span>Raíz de la biblioteca</span>}
       </p>
       <div class="badges">
-        {slice.discarded ? <Badge>Descartado</Badge> : slice.prints.length === 0 && <Badge>Sin imprimir</Badge>}
+        {slice.discarded ? <Badge>Descartado</Badge> : slice.archived ? <Badge>Archivo</Badge> : slice.prints.length === 0 && <Badge>Sin imprimir</Badge>}
         {slice.isCalibration && <Badge tone="accent">Calibración</Badge>}
         {slice.missingSince && <Badge tone="danger">No encontrado desde {dateTimeLabel(slice.missingSince, today)}</Badge>}
       </div>
+      {slice.archived && <p class="muted">Está en una carpeta de archivo.</p>}
 
       <div class="actions">
         <a class="button primary wide" href={`#/impresion/nueva?slice=${slice.id}`}>

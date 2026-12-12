@@ -7,5 +7,7 @@ export interface ModelSummaryRow extends ModelRow {
   slice_count: number;
   print_count: number;
   last_printed_at: string | null;
+  active_slice_count: number;
+  last_active_slice_at: string | null;
   thumbnail_slice_id: number | null;
 }

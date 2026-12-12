@@ -150,4 +150,7 @@ CREATE TABLE imports (
   `
 ALTER TABLE slices ADD COLUMN discarded_at TEXT;
 `,
+  `
+ALTER TABLE models ADD COLUMN archived_at TEXT;
+`,
 ];

@@ -22,4 +22,6 @@ export interface SliceSummary {
   printCount: number;
   /** The owner will never print this slice. */
   discarded: boolean;
+  /** The slice lives in an archive folder. */
+  archived: boolean;
 }

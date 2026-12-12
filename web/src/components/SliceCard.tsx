@@ -31,7 +31,7 @@ export function SliceCard({ slice, model, showTime = false }: Props) {
         )}
         <div class="badges">
           {showTime && <span class="time">{timeOf(slice.slicedAt)}</span>}
-          {slice.discarded ? <Badge>Descartado</Badge> : slice.printCount === 0 && <Badge>Sin imprimir</Badge>}
+          {slice.discarded ? <Badge>Descartado</Badge> : slice.archived ? <Badge>Archivo</Badge> : slice.printCount === 0 && <Badge>Sin imprimir</Badge>}
           {slice.isCalibration && <Badge tone="accent">Calibración</Badge>}
           {slice.missing && <Badge tone="danger">No encontrado</Badge>}
         </div>

@@ -27,7 +27,7 @@ async function main(): Promise<number> {
   }
   const config = loadConfig();
   const db = new Database(config.dbPath);
-  const stores = createStores(db);
+  const stores = createStores(db, config.archiveDirs);
   const immich =
     config.immichUrl && config.immichApiKey ? new ImmichClient(config.immichUrl, config.immichApiKey, config.immichAlbum) : null;
 

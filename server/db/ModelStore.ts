@@ -3,6 +3,7 @@ import { VIEWABLE_EXTENSIONS } from '../../shared/modelFormats.ts';
 import type { ModelRef } from '../../shared/types/ModelRef.ts';
 import type { ModelSummary } from '../../shared/types/ModelSummary.ts';
 import type { ModelInput } from '../../shared/types/ModelInput.ts';
+import { archivedSql } from './archivedSql.ts';
 import { escapeLike } from './escapeLike.ts';
 import { NOW_SQL } from './NowSql.ts';
 import type { ModelRow } from './ModelRow.ts';
@@ -12,21 +13,27 @@ import { placeholders } from './placeholders.ts';
 
 const VIEWABLE = [...VIEWABLE_EXTENSIONS].map((e) => `'${e}'`).join(', ');
 
-const SUMMARY_COLUMNS = `m.*,
+function summaryColumns(archiveDirs: string[]): string {
+  return `m.*,
   (SELECT COUNT(*) FROM model_files f WHERE f.model_id = m.id) AS file_count,
   (SELECT COUNT(*) FROM model_files f WHERE f.model_id = m.id AND f.missing_since IS NULL) AS present_file_count,
   (SELECT COUNT(*) FROM model_files f WHERE f.model_id = m.id AND f.ext IN (${VIEWABLE})) AS viewable_file_count,
   (SELECT COUNT(*) FROM slices s WHERE s.model_id = m.id) AS slice_count,
   (SELECT COUNT(*) FROM prints p LEFT JOIN slices s ON s.id = p.slice_id WHERE COALESCE(p.model_id, s.model_id) = m.id) AS print_count,
   (SELECT MAX(p.started_at) FROM prints p LEFT JOIN slices s ON s.id = p.slice_id WHERE COALESCE(p.model_id, s.model_id) = m.id) AS last_printed_at,
+  (SELECT COUNT(*) FROM slices s WHERE s.model_id = m.id AND s.discarded_at IS NULL AND NOT ${archivedSql('s', archiveDirs)}) AS active_slice_count,
+  (SELECT MAX(s.sliced_at) FROM slices s WHERE s.model_id = m.id AND s.discarded_at IS NULL AND NOT ${archivedSql('s', archiveDirs)}) AS last_active_slice_at,
   (SELECT s.id FROM slices s WHERE s.model_id = m.id AND s.thumbnail IS NOT NULL ORDER BY s.sliced_at DESC, s.id DESC LIMIT 1) AS thumbnail_slice_id`;
+}
 
 /** Reads and writes the `models` table. */
 export class ModelStore {
   private readonly db: DatabaseSync;
+  private readonly summaryColumns: string;
 
-  constructor(db: DatabaseSync) {
+  constructor(db: DatabaseSync, archiveDirs: string[] = []) {
     this.db = db;
+    this.summaryColumns = summaryColumns(archiveDirs);
   }
 
   row(id: number): ModelRow | null {
@@ -81,9 +88,14 @@ export class ModelStore {
       .run(folder, name, id);
   }
 
+  /** Archives the model now, or brings it back with `false`. */
+  setArchived(id: number, archived: boolean, now: string): void {
+    this.db.prepare('UPDATE models SET archived_at = ? WHERE id = ?').run(archived ? now : null, id);
+  }
+
   private summaryRows(where: string, params: SQLInputValue[]): ModelSummaryRow[] {
     return this.db
-      .prepare(`SELECT ${SUMMARY_COLUMNS} FROM models m WHERE ${where} ORDER BY m.name COLLATE NOCASE, m.id`)
+      .prepare(`SELECT ${this.summaryColumns} FROM models m WHERE ${where} ORDER BY m.name COLLATE NOCASE, m.id`)
       .all(...params) as unknown as ModelSummaryRow[];
   }
 
@@ -100,6 +112,9 @@ export class ModelStore {
       sliceCount: row.slice_count,
       printCount: row.print_count,
       lastPrintedAt: row.last_printed_at,
+      activeSliceCount: row.active_slice_count,
+      lastActivityAt: [row.last_printed_at, row.last_active_slice_at].reduce<string | null>((a, b) => (b !== null && (a === null || b > a) ? b : a), null),
+      archived: row.archived_at !== null,
       thumbnailSliceId: row.thumbnail_slice_id,
       missing: row.file_count > 0 && row.present_file_count === 0,
     };

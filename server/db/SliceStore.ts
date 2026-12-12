@@ -5,6 +5,7 @@ import type { SliceFilament } from '../../shared/types/SliceFilament.ts';
 import type { SliceSummary } from '../../shared/types/SliceSummary.ts';
 import type { SliceTime } from '../photos/SliceTime.ts';
 import type { NewSlice } from './NewSlice.ts';
+import { archivedSql } from './archivedSql.ts';
 import { parseJson } from './parseJson.ts';
 import { placeholders } from './placeholders.ts';
 import type { ReminderCandidate } from './ReminderCandidate.ts';
@@ -12,12 +13,15 @@ import type { SliceLinkState } from './SliceLinkState.ts';
 import type { SliceLocation } from './SliceLocation.ts';
 import type { SliceRow } from './SliceRow.ts';
 
-const COLUMNS = `s.id, s.hash, s.path, s.file_name, s.size, s.mtime_ms, s.sliced_at, s.sliced_at_source, s.slicer, s.slicer_version,
+function columns(archiveDirs: string[]): string {
+  return `s.id, s.hash, s.path, s.file_name, s.size, s.mtime_ms, s.sliced_at, s.sliced_at_source, s.slicer, s.slicer_version,
   s.objects, s.estimated_seconds, s.layer_count, s.layer_height, s.first_layer_height, s.nozzle_temp, s.bed_temp, s.nozzle_diameter,
   s.filaments, s.total_grams, s.total_length_mm, s.total_cost, s.printer_profile, s.process_profile,
   s.thumbnail IS NOT NULL AS has_thumbnail, s.thumbnail_width, s.thumbnail_height, s.config, s.model_id, s.model_link,
   s.model_link_reason, s.is_calibration, s.missing_since, s.first_seen, s.last_seen, s.reminded_at, s.discarded_at,
+  ${archivedSql('s', archiveDirs)} AS archived,
   (SELECT COUNT(*) FROM prints p WHERE p.slice_id = s.id) AS print_count`;
+}
 
 export function toSliceSummary(row: SliceRow): SliceSummary {
   const filaments = parseJson<SliceFilament[]>(row.filaments, []);
@@ -41,19 +45,24 @@ export function toSliceSummary(row: SliceRow): SliceSummary {
     modelLink: row.model_link,
     printCount: row.print_count,
     discarded: row.discarded_at !== null,
+    archived: row.archived === 1,
   };
 }
 
 /** Reads and writes the `slices` table. */
 export class SliceStore {
   private readonly db: DatabaseSync;
+  private readonly archiveDirs: string[];
+  private readonly columns: string;
 
-  constructor(db: DatabaseSync) {
+  constructor(db: DatabaseSync, archiveDirs: string[] = []) {
     this.db = db;
+    this.archiveDirs = archiveDirs;
+    this.columns = columns(archiveDirs);
   }
 
   private rows(where: string, params: SQLInputValue[], order = 's.sliced_at DESC, s.id DESC'): SliceRow[] {
-    return this.db.prepare(`SELECT ${COLUMNS} FROM slices s WHERE ${where} ORDER BY ${order}`).all(...params) as unknown as SliceRow[];
+    return this.db.prepare(`SELECT ${this.columns} FROM slices s WHERE ${where} ORDER BY ${order}`).all(...params) as unknown as SliceRow[];
   }
 
   row(id: number): SliceRow | null {
@@ -83,12 +92,12 @@ export class SliceStore {
     return rows.map((r) => ({ id: r.id, slicedAt: r.sliced_at }));
   }
 
-  /** Slices first seen in `[newerThan, olderThan]` (UTC ISO) that were never printed, discarded or reminded about, calibration excluded. */
+  /** Slices first seen in `[newerThan, olderThan]` (UTC ISO) that were never printed, discarded, archived or reminded about, calibration excluded. */
   reminderCandidates(newerThan: string, olderThan: string): ReminderCandidate[] {
     return this.db
       .prepare(
         `SELECT s.id, s.file_name FROM slices s
-         WHERE s.reminded_at IS NULL AND s.discarded_at IS NULL AND s.is_calibration = 0 AND s.missing_since IS NULL
+         WHERE s.reminded_at IS NULL AND s.discarded_at IS NULL AND NOT ${archivedSql('s', this.archiveDirs)} AND s.is_calibration = 0 AND s.missing_since IS NULL
            AND s.first_seen > ? AND s.first_seen <= ?
            AND NOT EXISTS (SELECT 1 FROM prints p WHERE p.slice_id = s.id)
          ORDER BY s.first_seen, s.id`,
@@ -164,6 +173,7 @@ export class SliceStore {
       lastSeen: row.last_seen,
       remindedAt: row.reminded_at,
       discarded: row.discarded_at !== null,
+      archived: row.archived === 1,
     };
   }
 

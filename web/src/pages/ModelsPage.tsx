@@ -15,6 +15,9 @@ let savedQuery = '';
 export function ModelsPage() {
   const [q, setQ] = useState(savedQuery);
   const { data: models, error, reload } = useApi<ModelSummary[]>(`/api/models?q=${encodeURIComponent(q)}`);
+  const sorted = [...(models ?? [])].sort(byActivity);
+  const listed = q ? sorted : sorted.filter((m) => !m.archived);
+  const archived = q ? [] : sorted.filter((m) => m.archived);
   const currentYear = localToday().slice(0, 4);
   const search = (value: string) => {
     savedQuery = value.trim();
@@ -41,12 +44,22 @@ export function ModelsPage() {
         <p class="empty">{q ? `Ningún modelo coincide con «${q}».` : 'No hay modelos. Aparecen al guardar archivos en la biblioteca.'}</p>
       ) : (
         <>
-          <p class="list-count">{models.length === 1 ? '1 modelo' : `${models.length} modelos`}</p>
+          <p class="list-count">{listed.length === 1 ? '1 modelo' : `${listed.length} modelos`}</p>
           <div class="stack">
-            {[...models].sort(byActivity).map((m) => (
+            {listed.map((m) => (
               <ModelCard key={m.id} model={m} currentYear={currentYear} />
             ))}
           </div>
+          {archived.length > 0 && (
+            <details class="archived-models">
+              <summary>Archivados ({archived.length})</summary>
+              <div class="stack">
+                {archived.map((m) => (
+                  <ModelCard key={m.id} model={m} currentYear={currentYear} />
+                ))}
+              </div>
+            </details>
+          )}
         </>
       )}
     </>
