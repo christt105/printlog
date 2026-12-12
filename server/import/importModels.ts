@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { ModelRow } from '../db/ModelRow.ts';
 import type { ModelInput } from '../../shared/types/ModelInput.ts';
 import type { ImportContext } from './ImportContext.ts';
@@ -15,6 +15,7 @@ function filled(row: ModelRow, note: ImportedModel): { input: ModelInput; change
   };
   const tags = JSON.parse(row.tags) as string[];
   const input: ModelInput = {
+    ...(row.folder !== null && row.name === basename(row.folder) && note.name !== '' && note.name !== row.name ? { name: note.name } : {}),
     sourceUrl: pick('sourceUrl', row.source_url, note.sourceUrl),
     author: pick('author', row.author, note.author),
     license: pick('license', row.license, note.license),
@@ -23,6 +24,7 @@ function filled(row: ModelRow, note: ImportedModel): { input: ModelInput; change
     tags: tags.length === 0 && note.tags.length > 0 ? note.tags : tags,
   };
   if (tags.length === 0 && note.tags.length > 0) changes.push('tags');
+  if (input.name !== undefined) changes.push(`name "${row.name}" -> "${input.name}"`);
   return { input, changes };
 }
 
@@ -45,7 +47,7 @@ export function importModels(ctx: ImportContext): void {
       if (existing) {
         const { input, changes } = filled(existing, note);
         if (changes.length > 0) {
-          if (!dryRun) stores.models.update(existing.id, input, false);
+          if (!dryRun) stores.models.update(existing.id, input);
           ctx.report.modelsUpdated++;
         }
         ctx.modelIds.set(note.name, existing.id);
@@ -56,7 +58,7 @@ export function importModels(ctx: ImportContext): void {
       let id: number | null = null;
       if (!dryRun) {
         id = stores.models.create(note.folder, note.name);
-        stores.models.update(id, filled(stores.models.row(id)!, note).input, false);
+        stores.models.update(id, filled(stores.models.row(id)!, note).input);
       }
       ctx.report.modelsCreated++;
       ctx.modelIds.set(note.name, id);

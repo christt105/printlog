@@ -162,11 +162,14 @@ describe('models', () => {
     expect(detail).toMatchObject({ notes: 'Notas', sourceUrl: 'https://example.com/m', author: 'Yo', license: 'CC0' });
   });
 
-  it('edits folder models without renaming them', async () => {
+  it('renames and edits folder models, keeping the name when none is sent', async () => {
     const folderModel = lib.stores.models.all().find((m) => m.folder !== null)!;
-    const res = await send(`/api/models/${folderModel.id}`, 'PUT', { ...body, name: 'Hackeado', status: 'Impreso' });
-    expect(await res.json()).toMatchObject({ name: 'Caja', status: 'Impreso', tags: ['a', 'b'] });
+    const res = await send(`/api/models/${folderModel.id}`, 'PUT', { ...body, name: ' Nuevo nombre ', status: 'Impreso' });
+    expect(await res.json()).toMatchObject({ name: 'Nuevo nombre', status: 'Impreso', tags: ['a', 'b'] });
     expect((await send(`/api/models/${folderModel.id}`, 'PUT', { notes: 'solo notas' })).status).toBe(200);
+    expect(lib.stores.models.row(folderModel.id)!.name).toBe('Nuevo nombre');
+    const blank = await send(`/api/models/${folderModel.id}`, 'PUT', { ...body, name: '  ' });
+    expect((await blank.json()).name).toBe('Nuevo nombre');
   });
 
   it('validates input', async () => {

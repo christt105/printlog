@@ -12,7 +12,6 @@ import { navigate } from '../router.ts';
 const STATUSES = ['Idea', 'Por imprimir', 'Impreso'];
 
 function ModelForm({ model }: { model: ModelDetail | null }) {
-  const manual = model === null || model.folder === null;
   const [name, setName] = useState(model?.name ?? '');
   const [sourceUrl, setSourceUrl] = useState(model?.sourceUrl ?? '');
   const [author, setAuthor] = useState(model?.author ?? '');
@@ -25,12 +24,12 @@ function ModelForm({ model }: { model: ModelDetail | null }) {
 
   const submit = async (e: Event) => {
     e.preventDefault();
-    if (manual && !name.trim()) return setError('Falta el nombre');
+    if (!name.trim()) return setError('Falta el nombre');
     setBusy(true);
     setError(null);
     try {
       const saved = await saveModel(model?.id ?? null, {
-        ...(manual ? { name: name.trim() } : {}),
+        name: name.trim(),
         sourceUrl: sourceUrl.trim() || null,
         author: author.trim() || null,
         license: license.trim() || null,
@@ -49,12 +48,8 @@ function ModelForm({ model }: { model: ModelDetail | null }) {
     <>
       <PageHeader title={model ? 'Editar modelo' : 'Nuevo modelo'} back={model ? `/modelo/${model.id}` : '/modelos'} />
       <form class="lf-form" onSubmit={submit}>
-        <LabeledField
-          label="Nombre"
-          htmlFor="model-name"
-          hint={manual ? undefined : 'El nombre viene de la carpeta de la biblioteca; para cambiarlo, renombra la carpeta.'}
-        >
-          <input id="model-name" class="lf-input" type="text" value={name} disabled={!manual} onInput={(e) => setName(e.currentTarget.value)} />
+        <LabeledField label="Nombre" htmlFor="model-name">
+          <input id="model-name" class="lf-input" type="text" value={name} onInput={(e) => setName(e.currentTarget.value)} />
         </LabeledField>
         <LabeledField label="Enlace de origen" htmlFor="model-url">
           <input id="model-url" class="lf-input" type="text" inputMode="url" placeholder="https://www.printables.com/..." value={sourceUrl} onInput={(e) => setSourceUrl(e.currentTarget.value)} />

@@ -48,19 +48,19 @@ export class ModelStore {
   /** Creates a model without a library folder. */
   createManual(input: ModelInput & { name: string }): number {
     const id = this.create(null, input.name);
-    this.update(id, input, true);
+    this.update(id, input);
     return id;
   }
 
-  /** Updates the editable fields; the name changes only for models without a folder. */
-  update(id: number, input: ModelInput, renamable: boolean): boolean {
+  /** Updates the editable fields; the name changes only when `input.name` is given. */
+  update(id: number, input: ModelInput): boolean {
     const result = this.db
       .prepare(
         `UPDATE models SET name = ?, notes = ?, source_url = ?, author = ?, license = ?, tags = ?, status = ?, updated_at = ${NOW_SQL}
          WHERE id = ?`,
       )
       .run(
-        renamable && input.name !== undefined ? input.name : (this.row(id)?.name ?? ''),
+        input.name !== undefined ? input.name : (this.row(id)?.name ?? ''),
         input.notes,
         input.sourceUrl,
         input.author,
