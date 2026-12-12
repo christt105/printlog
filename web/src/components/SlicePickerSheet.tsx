@@ -32,13 +32,15 @@ export function SlicePickerSheet({ sliceId, title = 'Comparar con…', unprinted
 
   const sameModel = (model?.slices ?? [])
     .filter((s) => s.id !== sliceId && (!q || matches(s, q)))
-    .sort((a, b) => b.slicedAt.localeCompare(a.slicedAt));
+    .sort((a, b) => Number(a.discarded) - Number(b.discarded) || b.slicedAt.localeCompare(a.slicedAt));
   const sameIds = new Set(sameModel.map((s) => s.id));
   const others = (recent ?? [])
     .flatMap((item) => (item.slice ? [item.slice] : []))
     .filter((s) => s.id !== sliceId && !sameIds.has(s.id) && (!q || matches(s, q)));
-  const unprinted = unprintedFirst ? others.filter((s) => s.printCount === 0) : [];
-  const rest = unprintedFirst ? others.filter((s) => s.printCount > 0) : others;
+  const live = others.filter((s) => !s.discarded);
+  const discarded = others.filter((s) => s.discarded);
+  const unprinted = unprintedFirst ? live.filter((s) => s.printCount === 0) : [];
+  const rest = [...(unprintedFirst ? live.filter((s) => s.printCount > 0) : live), ...discarded];
 
   return (
     <Sheet title={title} onClose={onClose}>

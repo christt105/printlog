@@ -77,6 +77,19 @@ describe('library scanner', () => {
     expect(lib.stores.prints.detail(printId)!.sliceId).toBe(slice!.id);
   });
 
+  it('keeps the discarded flag across rescans, renames and moves', async () => {
+    lib.write('31.04_Impresiones/pieza.gcode', gcode({ salt: '1' }));
+    await lib.scanner.scan();
+    const [slice] = sliceRows();
+    lib.stores.slices.setDiscarded(slice!.id, true, '2026-12-11T10:00:00.000Z');
+    await lib.scanner.scan();
+    lib.rename('31.04_Impresiones/pieza.gcode', '31.04_Impresiones/otra/pieza-v2.gcode');
+    expect(await lib.scanner.scan()).toMatchObject({ movedSlices: 1, newSlices: 0 });
+    lib.write('31.04_Impresiones/otra/pieza-v2.gcode', gcode({ salt: '1' }));
+    await lib.scanner.scan();
+    expect(lib.stores.slices.row(slice!.id)!.discarded_at).toBe('2026-12-11T10:00:00.000Z');
+  });
+
   it('flags a vanished G-code as missing and clears the flag when it comes back', async () => {
     const content = gcode({ salt: 'x' });
     lib.write('31.04_Impresiones/x.gcode', content);

@@ -335,6 +335,20 @@ button.small,
   min-height: 52px;
 }
 
+.discard {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 8px 0 4px;
+}
+
+.discard .muted {
+  flex: 1 1 200px;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
 .links {
   display: flex;
   flex-wrap: wrap;

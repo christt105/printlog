@@ -99,6 +99,18 @@ export function useConfig(): AppConfig | null {
   return config;
 }
 
+/** Marks a slice as one that will never be printed, or brings it back. */
+export async function setSliceDiscarded(sliceId: number, discarded: boolean): Promise<SliceDetail> {
+  const detail = await request<SliceDetail>(`/api/slices/${sliceId}/discarded`, {
+    method: 'PUT',
+    body: JSON.stringify({ discarded }),
+  });
+  setCached(`/api/slices/${sliceId}`, detail);
+  invalidate('/api/models');
+  invalidate('/api/timeline');
+  return detail;
+}
+
 /** Links a slice to a model by hand, or back to automatic linking with `null`. */
 export async function setSliceModel(sliceId: number, modelId: number | null): Promise<SliceDetail> {
   const detail = await request<SliceDetail>(`/api/slices/${sliceId}/model`, {

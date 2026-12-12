@@ -36,5 +36,6 @@ export interface SliceRow {
   first_seen: string | null;
   last_seen: string | null;
   reminded_at: string | null;
+  discarded_at: string | null;
   print_count: number;
 }

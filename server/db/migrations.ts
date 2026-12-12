@@ -147,4 +147,7 @@ CREATE TABLE imports (
   imported_at  TEXT NOT NULL DEFAULT ${NOW}
 );
 `,
+  `
+ALTER TABLE slices ADD COLUMN discarded_at TEXT;
+`,
 ];

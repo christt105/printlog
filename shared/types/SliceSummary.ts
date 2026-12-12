@@ -20,4 +20,6 @@ export interface SliceSummary {
   modelId: number | null;
   modelLink: ModelLink;
   printCount: number;
+  /** The owner will never print this slice. */
+  discarded: boolean;
 }
