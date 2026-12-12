@@ -64,7 +64,9 @@ export class TimelineStore {
   private sliceIds(query: TimelineQuery): { id: number; date: string }[] {
     const where: string[] = [];
     const params: SQLInputValue[] = [];
-    if (query.kind !== 'slices') where.push('NOT EXISTS (SELECT 1 FROM prints p WHERE p.slice_id = s.id)');
+    if (query.kind === 'all' || query.kind === 'unprinted') where.push('s.discarded_at IS NULL');
+    if (query.kind === 'discarded') where.push('s.discarded_at IS NOT NULL');
+    if (query.kind === 'all' || query.kind === 'unprinted') where.push('NOT EXISTS (SELECT 1 FROM prints p WHERE p.slice_id = s.id)');
     if (query.modelId !== null) {
       where.push('s.model_id = ?');
       params.push(query.modelId);

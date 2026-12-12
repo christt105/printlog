@@ -16,7 +16,7 @@ const COLUMNS = `s.id, s.hash, s.path, s.file_name, s.size, s.mtime_ms, s.sliced
   s.objects, s.estimated_seconds, s.layer_count, s.layer_height, s.first_layer_height, s.nozzle_temp, s.bed_temp, s.nozzle_diameter,
   s.filaments, s.total_grams, s.total_length_mm, s.total_cost, s.printer_profile, s.process_profile,
   s.thumbnail IS NOT NULL AS has_thumbnail, s.thumbnail_width, s.thumbnail_height, s.config, s.model_id, s.model_link,
-  s.model_link_reason, s.is_calibration, s.missing_since, s.first_seen, s.last_seen, s.reminded_at,
+  s.model_link_reason, s.is_calibration, s.missing_since, s.first_seen, s.last_seen, s.reminded_at, s.discarded_at,
   (SELECT COUNT(*) FROM prints p WHERE p.slice_id = s.id) AS print_count`;
 
 export function toSliceSummary(row: SliceRow): SliceSummary {
@@ -40,6 +40,7 @@ export function toSliceSummary(row: SliceRow): SliceSummary {
     modelId: row.model_id,
     modelLink: row.model_link,
     printCount: row.print_count,
+    discarded: row.discarded_at !== null,
   };
 }
 
@@ -82,17 +83,22 @@ export class SliceStore {
     return rows.map((r) => ({ id: r.id, slicedAt: r.sliced_at }));
   }
 
-  /** Slices first seen in `[newerThan, olderThan]` (UTC ISO) that were never printed or reminded about, calibration excluded. */
+  /** Slices first seen in `[newerThan, olderThan]` (UTC ISO) that were never printed, discarded or reminded about, calibration excluded. */
   reminderCandidates(newerThan: string, olderThan: string): ReminderCandidate[] {
     return this.db
       .prepare(
         `SELECT s.id, s.file_name FROM slices s
-         WHERE s.reminded_at IS NULL AND s.is_calibration = 0 AND s.missing_since IS NULL
+         WHERE s.reminded_at IS NULL AND s.discarded_at IS NULL AND s.is_calibration = 0 AND s.missing_since IS NULL
            AND s.first_seen > ? AND s.first_seen <= ?
            AND NOT EXISTS (SELECT 1 FROM prints p WHERE p.slice_id = s.id)
          ORDER BY s.first_seen, s.id`,
       )
       .all(newerThan, olderThan) as unknown as ReminderCandidate[];
+  }
+
+  /** Marks a slice as discarded now, or brings it back with `false`. */
+  setDiscarded(id: number, discarded: boolean, now: string): void {
+    this.db.prepare('UPDATE slices SET discarded_at = ? WHERE id = ?').run(discarded ? now : null, id);
   }
 
   markReminded(id: number, now: string): void {
@@ -157,6 +163,7 @@ export class SliceStore {
       firstSeen: row.first_seen,
       lastSeen: row.last_seen,
       remindedAt: row.reminded_at,
+      discarded: row.discarded_at !== null,
     };
   }
 

@@ -13,7 +13,7 @@ import { SearchBox } from '../components/SearchBox.tsx';
 import { SliceCard } from '../components/SliceCard.tsx';
 import { ICONS } from '../icons.ts';
 
-type Filter = 'all' | 'prints' | 'slices' | 'unprinted' | 'calibration' | 'events';
+type Filter = 'all' | 'prints' | 'slices' | 'unprinted' | 'calibration' | 'events' | 'discarded';
 type ResultFilter = 'any' | 'ok' | 'partial' | 'failed' | 'pending';
 
 interface State {
@@ -38,6 +38,7 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'unprinted', label: 'Sin imprimir' },
   { value: 'calibration', label: 'Calibración' },
   { value: 'events', label: 'Eventos' },
+  { value: 'discarded', label: 'Descartados' },
 ];
 
 const RESULTS: { value: ResultFilter; label: string }[] = [
@@ -94,6 +95,8 @@ function emptyMessage(state: State): string {
       return 'Todos los laminados tienen alguna impresión.';
     case 'calibration':
       return 'No hay calibraciones.';
+    case 'discarded':
+      return 'No has descartado ningún laminado.';
     case 'events':
       return 'No hay eventos de mantenimiento.';
     default:

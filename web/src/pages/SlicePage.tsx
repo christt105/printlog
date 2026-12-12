@@ -2,7 +2,7 @@ import { useCallback, useState } from 'preact/hooks';
 import { dateTimeLabel, localToday } from '../../../shared/dates.ts';
 import { formatCost, formatGrams, formatLength } from '../../../shared/format.ts';
 import type { SliceDetail } from '../../../shared/types/SliceDetail.ts';
-import { fileBrowserUrl, setSliceModel, sliceThumbUrl, useApi, useConfig } from '../api.ts';
+import { fileBrowserUrl, setSliceDiscarded, setSliceModel, sliceThumbUrl, useApi, useConfig } from '../api.ts';
 import { Badge } from '../components/Badge.tsx';
 import { ConfigList } from '../components/ConfigList.tsx';
 import { Icon } from '../components/Icon.tsx';
@@ -28,6 +28,7 @@ export function SlicePage({ id }: { id: number }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [linking, setLinking] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
+  const [discarding, setDiscarding] = useState(false);
   const closeSheet = useCallback(() => setSheet(null), []);
   const today = localToday();
 
@@ -51,6 +52,21 @@ export function SlicePage({ id }: { id: number }) {
       },
       (err: Error) => {
         setLinking(false);
+        setLinkError(err.message);
+      },
+    );
+  };
+
+  const toggleDiscarded = () => {
+    setDiscarding(true);
+    setLinkError(null);
+    setSliceDiscarded(slice.id, !slice.discarded).then(
+      (detail) => {
+        mutate(detail);
+        setDiscarding(false);
+      },
+      (err: Error) => {
+        setDiscarding(false);
         setLinkError(err.message);
       },
     );
@@ -80,7 +96,7 @@ export function SlicePage({ id }: { id: number }) {
         {folder ? <PathText path={folder} /> : <span>Raíz de la biblioteca</span>}
       </p>
       <div class="badges">
-        {slice.prints.length === 0 && <Badge>Sin imprimir</Badge>}
+        {slice.discarded ? <Badge>Descartado</Badge> : slice.prints.length === 0 && <Badge>Sin imprimir</Badge>}
         {slice.isCalibration && <Badge tone="accent">Calibración</Badge>}
         {slice.missingSince && <Badge tone="danger">No encontrado desde {dateTimeLabel(slice.missingSince, today)}</Badge>}
       </div>
@@ -100,6 +116,18 @@ export function SlicePage({ id }: { id: number }) {
             <Icon d={ICONS.external} size={18} /> Abrir en FileBrowser
           </a>
         )}
+      </div>
+
+      <div class="discard">
+        <button class="small" onClick={toggleDiscarded} disabled={discarding}>
+          {slice.discarded ? 'Recuperar' : 'Descartar'}
+        </button>
+        <p class="muted">
+          {slice.discarded
+            ? 'Descartado: no sale en Sin imprimir ni avisa.'
+            : 'No lo vas a imprimir: sale de Sin imprimir y no avisa.'}
+        </p>
+        {linkError && <p class="error">{linkError}</p>}
       </div>
 
       <Section title="Datos">

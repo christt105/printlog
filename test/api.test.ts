@@ -111,6 +111,35 @@ describe('timeline', () => {
     expect(await get('/api/timeline?q=100%25')).toEqual([]);
   });
 
+  it('toggles a slice as discarded and validates the body', async () => {
+    const put = (id: number, body: unknown) => app.request(`/api/slices/${id}/discarded`, json('PUT', body));
+    const res = await put(ids.suelto!, { discarded: true });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ id: ids.suelto, discarded: true });
+    expect((await get(`/api/slices/${ids.suelto}`)).discarded).toBe(true);
+    expect(await (await put(ids.suelto!, { discarded: false })).json()).toMatchObject({ discarded: false });
+    expect((await put(ids.suelto!, { discarded: 'yes' })).status).toBe(400);
+    expect((await put(ids.suelto!, {})).status).toBe(400);
+    expect((await put(999999, { discarded: true })).status).toBe(404);
+  });
+
+  it('hides discarded slices from all and unprinted but not from slices and discarded', async () => {
+    await app.request(`/api/slices/${ids.suelto}/discarded`, json('PUT', { discarded: true }));
+    await app.request(`/api/slices/${ids.soporte}/discarded`, json('PUT', { discarded: true }));
+    expect(summary(await get('/api/timeline'))).toEqual(['slice:flowrate_0_PLA_1h18m.gcode', `print:${ids.print3}`, `print:${ids.print2}`, `print:${ids.print1}`]);
+    expect(summary(await get('/api/timeline?kind=unprinted'))).toEqual(['slice:flowrate_0_PLA_1h18m.gcode']);
+    const slices = await get<any[]>('/api/timeline?kind=slices');
+    expect(slices).toHaveLength(4);
+    expect(slices.find((i) => i.slice.id === ids.suelto).slice.discarded).toBe(true);
+    expect(summary(await get('/api/timeline?kind=discarded'))).toEqual(['slice:suelto.gcode', 'slice:soporte-ventilador-30_PLA_29m54s.gcode']);
+    expect(summary(await get('/api/timeline?q=suelto'))).toEqual([]);
+    expect(summary(await get('/api/timeline?kind=unprinted&q=suelto'))).toEqual([]);
+    expect(summary(await get('/api/timeline?kind=slices&q=suelto'))).toEqual(['slice:suelto.gcode']);
+    expect(summary(await get('/api/timeline?kind=discarded&q=suelto'))).toEqual(['slice:suelto.gcode']);
+    expect(summary(await get('/api/timeline?q=ventilador'))).toEqual([`print:${ids.print2}`, `print:${ids.print1}`]);
+    expect((await get<any[]>('/api/timeline?q=ventilador'))[0].print.slice.discarded).toBe(true);
+  });
+
   it('pages with limit and before', async () => {
     expect(summary(await get('/api/timeline?limit=2'))).toEqual(['slice:suelto.gcode', 'slice:flowrate_0_PLA_1h18m.gcode']);
     expect(summary(await get('/api/timeline?limit=2&before=2026-12-08T20:08:30'))).toEqual([`print:${ids.print3}`, `print:${ids.print2}`]);

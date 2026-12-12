@@ -81,6 +81,17 @@ describe('ReminderService', () => {
     expect(init.body).toBe('¿Cómo salió Soporte_PLA_10m.gcode?');
   });
 
+  it('never notifies a discarded slice', async () => {
+    const reminders = service();
+    await reminders.check();
+    lib.write('31.04_Impresiones/descartada.gcode', gcode({ slicedAt: '2026-12-10 at 09:00:00', salt: 'd' }));
+    await scanAt(T0 + HOUR);
+    lib.stores.slices.setDiscarded(sliceId('descartada.gcode'), true, new Date(clock).toISOString());
+    clock = T0 + 8 * HOUR;
+    expect(await reminders.check()).toBe(0);
+    expect(calls).toHaveLength(0);
+  });
+
   it('skips calibration slices, printed slices and slices older than three days, and omits optional headers', async () => {
     const reminders = service({ ntfyToken: null, publicUrl: null });
     await reminders.check();

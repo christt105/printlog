@@ -41,6 +41,7 @@ export interface SliceDetail {
   firstSeen: string | null;
   lastSeen: string | null;
   remindedAt: string | null;
+  discarded: boolean;
   model: ModelSummary | null;
   prints: PrintSummary[];
 }

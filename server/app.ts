@@ -28,7 +28,7 @@ const MODEL_CONTENT_TYPES: Record<string, string> = {
   stp: 'model/step',
 };
 
-const TIMELINE_KINDS: TimelineQuery['kind'][] = ['all', 'prints', 'slices', 'unprinted', 'events'];
+const TIMELINE_KINDS: TimelineQuery['kind'][] = ['all', 'prints', 'slices', 'unprinted', 'discarded', 'events'];
 const TIMELINE_RESULTS = ['ok', 'partial', 'failed', 'pending'];
 const DEFAULT_TIMELINE_LIMIT = 50;
 const MAX_TIMELINE_LIMIT = 200;
@@ -160,6 +160,15 @@ export function createApp({ stores, libraryDir, relink, immich, immichPublicUrl,
       if (!modelId || !stores.models.row(modelId)) return c.json({ error: 'Modelo inválido' }, 400);
       stores.slices.setManualLink(id, modelId);
     }
+    return c.json(sliceDetail(id));
+  });
+
+  app.put('/api/slices/:id/discarded', async (c) => {
+    const id = parseId(c.req.param('id'));
+    if (!id || !stores.slices.row(id)) return notFound(c);
+    const body = (await c.req.json().catch(() => null)) as { discarded?: unknown } | null;
+    if (!body || typeof body.discarded !== 'boolean') return c.json({ error: 'Falta discarded' }, 400);
+    stores.slices.setDiscarded(id, body.discarded, new Date().toISOString());
     return c.json(sliceDetail(id));
   });
 
