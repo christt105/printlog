@@ -1,10 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import type { Route, Tab } from './Route.ts';
 
-function soon(title: string, tab: Tab, back: string): Route {
-  return { name: 'soon', title, tab, back };
-}
-
 /** Parses a location hash like `#/laminado/12` or `#/impresion/nueva?slice=3`. */
 export function parseRoute(hash: string): Route {
   const [path = '/', query = ''] = (hash.replace(/^#/, '') || '/').split('?');
@@ -40,9 +36,11 @@ export function parseRoute(hash: string): Route {
       if (parts.length === 1) return { name: 'models' };
       break;
     case 'modelo': {
+      if (second === 'nuevo' && parts.length === 2) return { name: 'modelNew' };
       const modelId = id(second);
       if (modelId === null) break;
       if (parts.length === 2) return { name: 'model', id: modelId };
+      if (parts.length === 3 && third === 'editar') return { name: 'modelEdit', id: modelId };
       const fileId = id(fourth);
       if (parts.length === 4 && third === 'archivo' && fileId !== null) return { name: 'modelFile', modelId, fileId };
       break;
@@ -58,10 +56,22 @@ export function parseRoute(hash: string): Route {
     case 'filamento':
       if (parts.length === 1) return { name: 'filament' };
       break;
-    case 'bobina':
-      if (parts.length === 2 && (second === 'nueva' || id(second) !== null)) {
-        return soon(second === 'nueva' ? 'Nueva bobina' : 'Bobina', 'filament', '/filamento');
-      }
+    case 'bobina': {
+      if (second === 'nueva' && parts.length === 2) return { name: 'spoolNew' };
+      const spoolId = id(second);
+      if (spoolId === null) break;
+      if (parts.length === 2) return { name: 'spool', id: spoolId };
+      if (parts.length === 3 && third === 'editar') return { name: 'spoolEdit', id: spoolId };
+      break;
+    }
+    case 'evento': {
+      if (second === 'nuevo' && parts.length === 2) return { name: 'eventNew' };
+      const eventId = id(second);
+      if (eventId !== null && parts.length === 3 && third === 'editar') return { name: 'eventEdit', id: eventId };
+      break;
+    }
+    case 'ajustes-impresora':
+      if (parts.length === 1) return { name: 'printerSettings' };
       break;
   }
   return { name: 'notFound' };
@@ -84,15 +94,23 @@ export function tabOf(route: Route): Tab | null {
     case 'printFromPhoto':
     case 'printEdit':
     case 'sliceViewer':
+    case 'eventNew':
+    case 'eventEdit':
       return 'diary';
     case 'models':
     case 'model':
+    case 'modelNew':
+    case 'modelEdit':
     case 'modelFile':
       return 'models';
     case 'seriesList':
     case 'series':
       return 'series';
     case 'filament':
+    case 'spoolNew':
+    case 'spool':
+    case 'spoolEdit':
+    case 'printerSettings':
       return 'filament';
     case 'soon':
       return route.tab;

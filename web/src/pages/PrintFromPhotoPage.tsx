@@ -47,7 +47,7 @@ export function PrintFromPhotoPage() {
           </button>
         </div>
         <h3 class="pick-heading">Laminado sugerido</h3>
-        {sliceError && <p class="form-error">{sliceError}</p>}
+        {sliceError && <p class="field-error">{sliceError}</p>}
         {!slices && !sliceError && <div class="photo-grid loading" aria-busy="true" aria-label="Buscando laminado" />}
         {slices && slices.length === 0 && <p class="form-hint">No hay ningún laminado de antes de esa foto.</p>}
         {slices && slices.length > 0 && (

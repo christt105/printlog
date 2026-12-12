@@ -50,7 +50,7 @@ export function CalibrationFields({ value, onChange, error }: Props) {
         </label>
       </div>
       {error && (
-        <p class="form-error" role="alert">
+        <p class="field-error" role="alert">
           {error}
         </p>
       )}

@@ -19,6 +19,7 @@ import { CalibrationFields } from './CalibrationFields.tsx';
 import { ChipRow } from './ChipRow.tsx';
 import { DateTimeField } from './DateTimeField.tsx';
 import { DefectPicker } from './DefectPicker.tsx';
+import { FormError } from './FormError.tsx';
 import { FormField } from './FormField.tsx';
 import { FormSliceHeader } from './FormSliceHeader.tsx';
 import { Icon } from './Icon.tsx';
@@ -110,7 +111,7 @@ export function PrintForm({ print, initial }: Props) {
 
   function showErrors(next: Partial<Record<PrintFormField, string>>) {
     setErrors(next);
-    requestAnimationFrame(() => document.querySelector('.form-field.invalid, .form-error')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    requestAnimationFrame(() => document.querySelector('.form-field.invalid, .form-error, .field-error')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
   }
 
   async function save(e: Event) {
@@ -277,11 +278,7 @@ export function PrintForm({ print, initial }: Props) {
         )}
 
         <div class="form-actions">
-          {errors.form && (
-            <p class="form-error" role="alert">
-              {errors.form}
-            </p>
-          )}
+          <FormError message={errors.form ?? null} />
           <button type="submit" class="primary" disabled={saving || uploading > 0}>
             {saving ? 'Guardando…' : uploading > 0 ? 'Subiendo fotos…' : 'Guardar'}
           </button>

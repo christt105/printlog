@@ -12,6 +12,7 @@ import type { AppOptions } from './AppOptions.ts';
 import type { TimelineQuery } from './db/TimelineQuery.ts';
 import { ImmichError } from './immich/ImmichError.ts';
 import { notFound, parseId } from './routes/http.ts';
+import { registerCalibrationRoutes } from './routes/registerCalibrationRoutes.ts';
 import { registerEventRoutes } from './routes/registerEventRoutes.ts';
 import { registerImmichRoutes } from './routes/registerImmichRoutes.ts';
 import { registerModelWriteRoutes } from './routes/registerModelWriteRoutes.ts';
@@ -196,6 +197,7 @@ export function createApp({ stores, libraryDir, relink, immich, immichPublicUrl,
   registerSeriesRoutes(app, routes);
   registerSpoolRoutes(app, routes);
   registerEventRoutes(app, routes);
+  registerCalibrationRoutes(app, routes);
   registerImmichRoutes(app, routes);
 
   app.all('/api/*', notFound);

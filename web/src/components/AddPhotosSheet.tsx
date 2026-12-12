@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import type { PrintDetail } from '../../../shared/types/PrintDetail.ts';
 import type { PhotoChoice } from '../forms/PhotoChoice.ts';
 import { setPrintPhotos } from '../printApi.ts';
+import { FormError } from './FormError.tsx';
 import { PhotoSection } from './PhotoSection.tsx';
 import { Sheet } from './Sheet.tsx';
 
@@ -41,11 +42,7 @@ export function AddPhotosSheet({ print, onView, onSaved, onClose }: Props) {
         onUploading={setUploading}
       />
       <div class="form-actions in-sheet">
-        {error && (
-          <p class="form-error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormError message={error} />
         <button type="button" class="primary" disabled={saving || uploading > 0} onClick={() => void save()}>
           {saving ? 'Guardando…' : uploading > 0 ? 'Subiendo fotos…' : `Guardar ${photos.length} ${photos.length === 1 ? 'foto' : 'fotos'}`}
         </button>

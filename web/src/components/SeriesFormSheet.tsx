@@ -3,6 +3,7 @@ import type { SeriesDetail } from '../../../shared/types/SeriesDetail.ts';
 import type { SeriesInput } from '../../../shared/types/SeriesInput.ts';
 import { ICONS } from '../icons.ts';
 import { createSeries, deleteSeries, updateSeries } from '../printApi.ts';
+import { FormError } from './FormError.tsx';
 import { FormField } from './FormField.tsx';
 import { Icon } from './Icon.tsx';
 import { Sheet } from './Sheet.tsx';
@@ -81,11 +82,7 @@ export function SeriesFormSheet({ series, onSaved, onDeleted, onClose }: Props) 
           </button>
         )}
         <div class="form-actions in-sheet">
-          {error && error !== 'Falta el nombre' && (
-            <p class="form-error" role="alert">
-              {error}
-            </p>
-          )}
+          <FormError message={error === 'Falta el nombre' ? null : error} />
           <button type="submit" class="primary" disabled={saving}>
             {saving ? 'Guardando…' : series ? 'Guardar' : 'Crear serie'}
           </button>

@@ -12,7 +12,7 @@ interface Props {
 
 /** Grid of Immich photos to pick from, with its loading, error and empty states. */
 export function AssetGrid({ assets, error, selected, onToggle, empty, referenceDay }: Props) {
-  if (error) return <p class="form-error">{error}</p>;
+  if (error) return <p class="field-error">{error}</p>;
   if (!assets) return <div class="photo-grid loading" aria-busy="true" aria-label="Cargando fotos" />;
   if (assets.length === 0) return <p class="form-hint">{empty}</p>;
   return (

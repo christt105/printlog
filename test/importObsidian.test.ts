@@ -79,7 +79,7 @@ describe('model notes', () => {
   it('fills only empty fields of an existing model and never overwrites edits', async () => {
     await indexedLibrary();
     const model = lib.stores.models.byFolder(FOLDER)!;
-    lib.stores.models.update(model.id, { notes: '', sourceUrl: null, author: 'Yo', license: null, tags: [], status: null }, false);
+    lib.stores.models.update(model.id, { notes: '', sourceUrl: null, author: 'Yo', license: null, tags: [], status: null });
     writeNote('models', 'Soporte', modelNote(`carpeta: ${folderUrl(FOLDER)}\nautor: Otro\nlicencia: MIT\nurl: https://e.x\nestado: Idea\ntags:\n  - a`, 'Nota del modelo'));
     const report = await run();
     const row = lib.stores.models.byFolder(FOLDER)!;
@@ -87,6 +87,19 @@ describe('model notes', () => {
     expect(JSON.parse(row.tags)).toEqual(['a']);
     expect(report.modelsUpdated).toBe(1);
     expect(report.modelsCreated).toBe(0);
+  });
+
+  it('renames a folder model to the note name only while it still has the folder name', async () => {
+    await indexedLibrary();
+    const model = lib.stores.models.byFolder(FOLDER)!;
+    expect(model.name).toBe('Soporte');
+    writeNote('models', 'Soporte con nombre largo', modelNote(`carpeta: ${folderUrl(FOLDER)}`));
+    await run();
+    expect(lib.stores.models.byFolder(FOLDER)!.name).toBe('Soporte con nombre largo');
+
+    writeNote('models', 'Otro nombre', modelNote(`carpeta: ${folderUrl(FOLDER)}`));
+    await run();
+    expect(lib.stores.models.byFolder(FOLDER)!.name).toBe('Soporte con nombre largo');
   });
 
   it('creates a model for a folder without files and attaches files added later', async () => {

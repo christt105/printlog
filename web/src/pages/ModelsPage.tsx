@@ -3,10 +3,12 @@ import { localToday } from '../../../shared/dates.ts';
 import type { ModelSummary } from '../../../shared/types/ModelSummary.ts';
 import { useApi } from '../api.ts';
 import { byActivity } from '../modelOrder.ts';
+import { Icon } from '../components/Icon.tsx';
 import { LoadState } from '../components/LoadState.tsx';
 import { ModelCard } from '../components/ModelCard.tsx';
 import { PageHeader } from '../components/PageHeader.tsx';
 import { SearchBox } from '../components/SearchBox.tsx';
+import { ICONS } from '../icons.ts';
 
 let savedQuery = '';
 
@@ -21,7 +23,15 @@ export function ModelsPage() {
 
   return (
     <>
-      <PageHeader title="Modelos" />
+      <PageHeader
+        title="Modelos"
+        actions={
+          <a class="button small" href="#/modelo/nuevo">
+            <Icon d={ICONS.plus} size={18} />
+            Nuevo modelo
+          </a>
+        }
+      />
       <div class="filters">
         <SearchBox value={q} onChange={search} placeholder="Buscar modelo" />
       </div>

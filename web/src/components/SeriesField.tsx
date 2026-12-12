@@ -78,7 +78,7 @@ export function SeriesField({ id, series, value, onChange }: Props) {
           </button>
         </div>
       )}
-      {error && <p class="form-error">{error}</p>}
+      {error && <p class="field-error">{error}</p>}
     </>
   );
 }

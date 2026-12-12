@@ -26,7 +26,7 @@
   color: var(--muted);
 }
 
-.form-error {
+.field-error {
   margin: 0;
   font-size: 0.88rem;
   font-weight: 600;
@@ -196,11 +196,8 @@ select.form-input {
   padding: 16px 16px 4px;
 }
 
-.danger-button {
+.form > .danger-button {
   justify-self: start;
-  border-color: var(--danger-wash);
-  background: var(--danger-wash);
-  color: var(--danger);
 }
 
 .wide-button {

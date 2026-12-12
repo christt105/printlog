@@ -51,4 +51,16 @@ describe('filament', () => {
     const usage = await (await app.request('/api/filament/usage')).json();
     expect(usage).toMatchObject({ overall: { totalGrams: 0, prints: 0 }, perSpool: [], unassignedGrams: 0 });
   });
+
+  it('lists calibration prints newest first with their parameters', async () => {
+    const calibration = { parameter: 'flow', from: 0.9, to: 1.1, chosen: 0.97, unit: null };
+    await create('/api/prints', printBody({ sliceId: slice, calibration, startedAt: '2026-12-01T10:00:00' }));
+    await create('/api/prints', printBody({ sliceId: slice, startedAt: '2026-12-02T10:00:00' }));
+    await create('/api/prints', printBody({ sliceId: slice, calibration: { ...calibration, parameter: 'pa', chosen: 0.04 }, startedAt: '2026-12-03T10:00:00' }));
+
+    const entries = await (await app.request('/api/calibrations')).json();
+    expect(entries.map((e: { calibration: { parameter: string } }) => e.calibration.parameter)).toEqual(['pa', 'flow']);
+    expect(entries[1].calibration).toEqual(calibration);
+    expect(entries[1].print.startedAt).toBe('2026-12-01T10:00:00');
+  });
 });

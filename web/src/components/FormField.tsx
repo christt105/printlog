@@ -24,7 +24,7 @@ export function FormField({ label, htmlFor, hint, error, children }: Props) {
       {children}
       {hint && <p class="form-hint">{hint}</p>}
       {error && (
-        <p class="form-error" role="alert">
+        <p class="field-error" role="alert">
           {error}
         </p>
       )}

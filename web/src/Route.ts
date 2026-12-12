@@ -17,5 +17,13 @@ export type Route =
   | { name: 'seriesList' }
   | { name: 'series'; id: number }
   | { name: 'filament' }
+  | { name: 'spoolNew' }
+  | { name: 'spool'; id: number }
+  | { name: 'spoolEdit'; id: number }
+  | { name: 'eventNew' }
+  | { name: 'eventEdit'; id: number }
+  | { name: 'modelNew' }
+  | { name: 'modelEdit'; id: number }
+  | { name: 'printerSettings' }
   | { name: 'soon'; title: string; tab: Tab; back: string }
   | { name: 'notFound' };
