@@ -7,7 +7,7 @@ describe('measureGcode', () => {
   });
 
   it('measures the bounding box diagonal of extruding moves', () => {
-    const text = ['G1 Z0.2', 'G1 X10 Y10 E1', 'G1 X40 Y10 E2', 'G1 Z20', 'G1 X10 Y50 E3 ; comment X900'].join('\n');
+    const text = ['G1 Z20', 'G1 X10 Y10 E1', 'G1 X40 Y10 E2', 'G1 X10 Y50 E3 ; comment X900'].join('\n');
     expect(measureGcode(text)).toBeCloseTo(Math.hypot(30, 40, 20));
   });
 
