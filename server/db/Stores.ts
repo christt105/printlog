@@ -1,4 +1,5 @@
 import type { EventStore } from './EventStore.ts';
+import type { ImportStore } from './ImportStore.ts';
 import type { MetaStore } from './MetaStore.ts';
 import type { ModelFileStore } from './ModelFileStore.ts';
 import type { ModelStore } from './ModelStore.ts';
@@ -18,5 +19,6 @@ export interface Stores {
   spools: SpoolStore;
   events: EventStore;
   meta: MetaStore;
+  imports: ImportStore;
   timeline: TimelineStore;
 }

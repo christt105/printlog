@@ -9,6 +9,7 @@
     "dev:server": "node --disable-warning=ExperimentalWarning --watch server/index.ts",
     "build": "vite build",
     "start": "node --disable-warning=ExperimentalWarning server/index.ts",
+    "import:obsidian": "node --disable-warning=ExperimentalWarning server/import-obsidian.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

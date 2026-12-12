@@ -59,6 +59,21 @@ export class SliceStore {
     return this.rows('s.id = ?', [id])[0] ?? null;
   }
 
+  /** Slices with exactly this file name, newest first. */
+  byFileName(fileName: string): SliceRow[] {
+    return this.rows('s.file_name = ?', [fileName]);
+  }
+
+  /** The most recent slice of a model sliced at or before `before` (naive local), or null. */
+  latestForModelBefore(modelId: number, before: string): SliceRow | null {
+    return this.rows('s.model_id = ? AND s.sliced_at <= ?', [modelId, before])[0] ?? null;
+  }
+
+  /** Number of slices in the database. */
+  count(): number {
+    return Number((this.db.prepare('SELECT COUNT(*) AS n FROM slices').get() as { n: number }).n);
+  }
+
   /** Id and slice time of every slice present in the library, for matching photos to slices. */
   times(): SliceTime[] {
     const rows = this.db
