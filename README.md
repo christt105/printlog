@@ -28,6 +28,8 @@ The library is scanned at start and then every `SCAN_INTERVAL_SECONDS`. Nothing 
 | `IMMICH_ALBUM` | `Impresiones 3D` | Album that linked and uploaded photos are added to. |
 | `FILEBROWSER_BASE_URL` | empty | URL that maps to the library root, to open a file's folder in a file browser. |
 | `NTFY_URL`, `NTFY_TOPIC`, `NTFY_TOKEN` | empty | Optional ntfy reminders. |
+| `PUBLIC_URL` | empty | Public base URL of printlog, used as the click target of reminders. |
+| `REMINDER_AFTER_HOURS` | `6` | Hours after a slice is first seen before the reminder is sent. |
 | `TZ` | `Europe/Madrid` | Time zone of the local times shown in the diary. |
 
 ## Docker Compose
