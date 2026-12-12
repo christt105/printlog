@@ -1,4 +1,5 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
+import type { CalibrationEntry } from '../../shared/types/CalibrationEntry.ts';
 import type { DefectId } from '../../shared/types/DefectId.ts';
 import type { InventoryPrintUsage } from '../../shared/types/InventoryPrintUsage.ts';
 import type { PrintCalibration } from '../../shared/types/PrintCalibration.ts';
@@ -123,6 +124,16 @@ export class PrintStore {
       seriesId: r.series_id,
       seriesName: r.series_name,
     }));
+  }
+
+  /** Prints that tested a printer setting, newest first. */
+  calibrations(): CalibrationEntry[] {
+    const rows = this.rows('p.calibration IS NOT NULL', [], 'p.started_at DESC, p.id DESC');
+    const summaries = this.hydrate(rows);
+    return rows.flatMap((row, i) => {
+      const calibration = parseJson<PrintCalibration | null>(row.calibration, null);
+      return calibration ? [{ print: summaries[i]!, calibration }] : [];
+    });
   }
 
   private newCode(): string {

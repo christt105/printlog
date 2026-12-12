@@ -3,6 +3,7 @@ import { localToday } from '../../../shared/dates.ts';
 import type { ModelDetail } from '../../../shared/types/ModelDetail.ts';
 import { sliceThumbUrl, useApi } from '../api.ts';
 import { Badge } from '../components/Badge.tsx';
+import { Icon } from '../components/Icon.tsx';
 import { FileRow } from '../components/FileRow.tsx';
 import { LoadState } from '../components/LoadState.tsx';
 import { Markdown } from '../components/Markdown.tsx';
@@ -12,6 +13,7 @@ import { PrintCard } from '../components/PrintCard.tsx';
 import { Section } from '../components/Section.tsx';
 import { SliceTile } from '../components/SliceTile.tsx';
 import { Thumb } from '../components/Thumb.tsx';
+import { ICONS } from '../icons.ts';
 
 function hostOf(url: string): string {
   try {
@@ -58,7 +60,16 @@ export function ModelPage({ id }: { id: number }) {
 
   return (
     <>
-      <PageHeader title="Modelo" back="/modelos" />
+      <PageHeader
+        title="Modelo"
+        back="/modelos"
+        actions={
+          <a class="button small" href={`#/modelo/${id}/editar`}>
+            <Icon d={ICONS.edit} size={18} />
+            Editar
+          </a>
+        }
+      />
 
       {model.thumbnailSliceId !== null && (
         <div class="hero short">

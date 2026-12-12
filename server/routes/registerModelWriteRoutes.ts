@@ -16,10 +16,9 @@ export function registerModelWriteRoutes(app: Hono, { stores }: RouteContext): v
     const id = parseId(c.req.param('id'));
     const row = id ? stores.models.row(id) : null;
     if (!id || !row) return notFound(c);
-    const manual = row.folder === null;
-    const input = await readInput(c, (body) => parseModelInput(body, manual));
+    const input = await readInput(c, (body) => parseModelInput(body, false));
     if (input instanceof Response) return input;
-    stores.models.update(id, input, manual);
+    stores.models.update(id, input);
     return c.json(stores.models.summary(id));
   });
 }
