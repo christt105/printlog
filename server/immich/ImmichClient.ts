@@ -21,11 +21,14 @@ export class ImmichClient {
   private readonly baseUrl: string;
   private readonly apiKey: string;
   private readonly albumName: string;
+  private readonly albumDisabled: boolean;
 
-  constructor(baseUrl: string, apiKey: string, albumName = 'Impresiones 3D') {
+  /** With `albumDisabled` the client never creates or changes albums, so a test server leaves Immich untouched. */
+  constructor(baseUrl: string, apiKey: string, albumName = 'Impresiones 3D', albumDisabled = false) {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
     this.apiKey = apiKey;
     this.albumName = albumName;
+    this.albumDisabled = albumDisabled;
   }
 
   private async request(path: string, init: RequestInit = {}): Promise<Response> {
@@ -119,6 +122,10 @@ export class ImmichClient {
 
   async addToAlbum(assetIds: string[]): Promise<void> {
     if (!assetIds.length) return;
+    if (this.albumDisabled) {
+      console.log(`Álbum desactivado: no se añaden ${assetIds.length} fotos a «${this.albumName}»`);
+      return;
+    }
     const albumId = await this.ensureAlbum();
     await this.json(`/albums/${albumId}/assets`, { method: 'PUT', body: JSON.stringify({ ids: assetIds }) });
   }

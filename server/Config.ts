@@ -11,6 +11,8 @@ export interface Config {
   immichApiKey: string | null;
   immichPublicUrl: string | null;
   immichAlbum: string;
+  /** Skips every album call, for test servers pointed at a real Immich. */
+  immichAlbumDisabled: boolean;
   fileBrowserBaseUrl: string | null;
   ntfyUrl: string | null;
   ntfyTopic: string | null;
