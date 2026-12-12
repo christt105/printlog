@@ -78,4 +78,4 @@ LIBRARY_DIR=/path/to/library DATA_DIR=./data npm run dev:server
 npm run dev:web
 ```
 
-`server/` holds the Hono API, the SQLite stores, the G-code parser and the library scanner, `shared/` the types and logic shared with the web app, and `web/` the Preact app built with Vite. Test fixtures in `test/fixtures/` are real OrcaSlicer and Cura exports trimmed to their header, thumbnails, object markers, footer and settings.
+`server/` holds the Hono API, the SQLite stores, the G-code parser and the library scanner, `shared/` the types and logic shared with the web app, and `web/` the Preact app built with Vite. The PWA icons in `web/public/` are drawn by `npm run icons` (`scripts/generate-icons.ts`, no dependencies); edit the shapes there and in `web/public/icon.svg` together. Test fixtures in `test/fixtures/` are real OrcaSlicer and Cura exports trimmed to their header, thumbnails, object markers, footer and settings.
