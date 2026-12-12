@@ -55,7 +55,9 @@ export function GcodeViewer({ url }: GcodeViewerProps) {
         if (diagonal === null) {
           throw new Error('empty');
         }
-        const distance = Math.max(diagonal * 2.4, 140);
+        const { width, height } = element.getBoundingClientRect();
+        const aspect = width > 0 && height > 0 ? width / height : 1;
+        const distance = Math.max((diagonal * 2.4) / Math.min(1, aspect), 140);
         const created = new WebGLPreview({
           canvas: target,
           buildVolume: { x: 300, y: 300, z: 340 },
