@@ -73,6 +73,7 @@ The image runs as the `node` user (uid 1000), so `./data` must be writable by it
 | `LIBRARY_DIR` | `/library` | Library root, mounted read-only. |
 | `MODEL_DIRS` | `31.01_Source,31.02_Print_Ready` | Library-relative folders scanned for model files. |
 | `FOLDER_MODEL_DIRS` | `31.02_Print_Ready` | Model folders where each first-level folder is one model. |
+| `ARCHIVE_DIRS` | `31.09_Archivo` | Library-relative folders whose G-codes are archived: they leave the diary's "Sin imprimir" and never trigger reminders. |
 | `DATA_DIR` | `/data` | Where the SQLite database `printlog.db` lives. |
 | `PORT` | `8080` | HTTP port. |
 | `SCAN_INTERVAL_SECONDS` | `60` | Time between library scans. |

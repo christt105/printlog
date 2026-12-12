@@ -3,7 +3,7 @@ import type { PrintResult } from '../../shared/types/PrintResult.ts';
 /** Filters of `GET /api/timeline`. */
 export interface TimelineQuery {
   q: string;
-  kind: 'all' | 'prints' | 'slices' | 'unprinted' | 'discarded' | 'events';
+  kind: 'all' | 'prints' | 'slices' | 'unprinted' | 'discarded' | 'archived' | 'events';
   /** `pending` matches prints without a result yet. */
   result: PrintResult | 'pending' | null;
   modelId: number | null;

@@ -5,6 +5,8 @@ export interface Config {
   libraryDir: string;
   modelDirs: string[];
   folderModelDirs: string[];
+  /** Library-relative folders whose G-codes are archived. */
+  archiveDirs: string[];
   scanIntervalSeconds: number;
   stableSeconds: number;
   immichUrl: string | null;

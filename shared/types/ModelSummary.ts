@@ -13,6 +13,12 @@ export interface ModelSummary {
   sliceCount: number;
   printCount: number;
   lastPrintedAt: string | null;
+  /** Slices of the model that are neither discarded nor archived. */
+  activeSliceCount: number;
+  /** The most recent of the last print and the last active slice, null when neither exists. */
+  lastActivityAt: string | null;
+  /** The owner will never print this model. */
+  archived: boolean;
   /** Most recent slice of the model with a thumbnail, to show as its picture. */
   thumbnailSliceId: number | null;
   /** True when the model has files and all of them are missing from the library. */

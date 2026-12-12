@@ -32,10 +32,10 @@ export function gcode({
   ].join('\n');
 }
 
-export function makeLibrary(overrides: Partial<ScannerOptions> = {}) {
+export function makeLibrary(overrides: Partial<ScannerOptions> = {}, archiveDirs: string[] = ['31.09_Archivo']) {
   const root = mkdtempSync(join(tmpdir(), 'printlog-lib-'));
   const db = new Database(':memory:');
-  const stores = createStores(db);
+  const stores = createStores(db, archiveDirs);
   const scanner = new LibraryScanner(db, stores, {
     libraryDir: root,
     modelDirs: ['31.01_Source', '31.02_Print_Ready'],

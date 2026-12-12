@@ -29,6 +29,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     libraryDir: text(env.LIBRARY_DIR) ?? '/library',
     modelDirs: list(env.MODEL_DIRS, '31.01_Source,31.02_Print_Ready'),
     folderModelDirs: list(env.FOLDER_MODEL_DIRS, '31.02_Print_Ready'),
+    archiveDirs: list(env.ARCHIVE_DIRS, '31.09_Archivo'),
     scanIntervalSeconds: Math.max(1, seconds(env.SCAN_INTERVAL_SECONDS, 60, 'SCAN_INTERVAL_SECONDS')),
     stableSeconds: seconds(env.STABLE_SECONDS, 60, 'STABLE_SECONDS'),
     immichUrl,
