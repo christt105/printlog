@@ -1,8 +1,10 @@
 import { Footer } from './components/Footer.tsx';
 import { TabBar } from './components/TabBar.tsx';
+import { ComparePage } from './pages/ComparePage.tsx';
 import { ComingSoonPage } from './pages/ComingSoonPage.tsx';
 import { FilamentPage } from './pages/FilamentPage.tsx';
 import { NotFoundPage } from './pages/NotFoundPage.tsx';
+import { SlicePage } from './pages/SlicePage.tsx';
 import { TimelinePage } from './pages/TimelinePage.tsx';
 import type { Route } from './Route.ts';
 import { tabOf, useRoute } from './router.ts';
@@ -12,9 +14,9 @@ function Page({ route }: { route: Route }) {
     case 'timeline':
       return <TimelinePage />;
     case 'slice':
-      return <ComingSoonPage title="Laminado" back="/" />;
+      return <SlicePage key={route.id} id={route.id} />;
     case 'compare':
-      return <ComingSoonPage title="Comparar" back="/" />;
+      return <ComparePage key={`${route.a}-${route.b}`} a={route.a} b={route.b} />;
     case 'print':
       return <ComingSoonPage title="Impresión" back="/" />;
     case 'models':
