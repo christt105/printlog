@@ -6,6 +6,9 @@ import { FilamentPage } from './pages/FilamentPage.tsx';
 import { ModelPage } from './pages/ModelPage.tsx';
 import { ModelsPage } from './pages/ModelsPage.tsx';
 import { NotFoundPage } from './pages/NotFoundPage.tsx';
+import { PrintPage } from './pages/PrintPage.tsx';
+import { SeriesListPage } from './pages/SeriesListPage.tsx';
+import { SeriesPage } from './pages/SeriesPage.tsx';
 import { SlicePage } from './pages/SlicePage.tsx';
 import { TimelinePage } from './pages/TimelinePage.tsx';
 import type { Route } from './Route.ts';
@@ -20,15 +23,15 @@ function Page({ route }: { route: Route }) {
     case 'compare':
       return <ComparePage key={`${route.a}-${route.b}`} a={route.a} b={route.b} />;
     case 'print':
-      return <ComingSoonPage title="Impresión" back="/" />;
+      return <PrintPage key={route.id} id={route.id} />;
     case 'models':
       return <ModelsPage />;
     case 'model':
       return <ModelPage key={route.id} id={route.id} />;
     case 'seriesList':
-      return <ComingSoonPage title="Series" back="/" />;
+      return <SeriesListPage />;
     case 'series':
-      return <ComingSoonPage title="Serie" back="/series" />;
+      return <SeriesPage key={route.id} id={route.id} />;
     case 'filament':
       return <FilamentPage />;
     case 'soon':
