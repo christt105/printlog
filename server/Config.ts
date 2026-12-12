@@ -15,6 +15,8 @@ export interface Config {
   ntfyUrl: string | null;
   ntfyTopic: string | null;
   ntfyToken: string | null;
+  publicUrl: string | null;
+  reminderAfterHours: number;
   timeZone: string;
   version: string;
 }
