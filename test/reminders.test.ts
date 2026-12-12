@@ -45,6 +45,23 @@ describe('ReminderService', () => {
     expect(lib.stores.slices.row(sliceId('vieja.gcode'))!.reminded_at).not.toBeNull();
   });
 
+  it('keeps waiting for a baseline while the database has no slices', async () => {
+    const empty = makeLibrary({ now: () => clock });
+    try {
+      const reminders = new ReminderService(empty.stores, { ntfyUrl: 'http://ntfy/', ntfyTopic: 'servidor', ntfyToken: '', publicUrl: '', afterHours: 6, now: () => clock });
+      clock = T0;
+      expect(await reminders.check()).toBe(0);
+      empty.write('31.04_Impresiones/a.gcode', gcode({ slicedAt: '2026-12-10 at 07:00:00', salt: 'e' }));
+      await empty.scanner.scan();
+      expect(await reminders.check()).toBe(0);
+      clock = T0 + 10 * HOUR;
+      expect(await reminders.check()).toBe(0);
+      expect(calls).toHaveLength(0);
+    } finally {
+      empty.cleanup();
+    }
+  });
+
   it('notifies once for a slice left unprinted after the delay', async () => {
     const reminders = service();
     await reminders.check();

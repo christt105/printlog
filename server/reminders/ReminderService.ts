@@ -7,7 +7,7 @@ const DEFAULT_INTERVAL_MINUTES = 15;
 
 /**
  * Sends an ntfy notification asking how a slice turned out when it was first seen a while ago and nobody logged a
- * print for it. The first check on a database marks every existing slice as reminded, so a fresh deploy stays quiet.
+ * print for it. The first check that finds slices marks them all as reminded, so a fresh deploy stays quiet.
  */
 export class ReminderService {
   private readonly stores: Stores;
@@ -38,8 +38,7 @@ export class ReminderService {
     const now = this.now();
     const nowIso = new Date(now).toISOString();
     if (this.stores.meta.get(BASELINE_KEY) === null) {
-      this.stores.slices.markAllReminded(nowIso);
-      this.stores.meta.set(BASELINE_KEY, nowIso);
+      if (this.stores.slices.markAllReminded(nowIso) > 0) this.stores.meta.set(BASELINE_KEY, nowIso);
       return 0;
     }
     const olderThan = new Date(now - this.options.afterHours * 3600 * 1000).toISOString();

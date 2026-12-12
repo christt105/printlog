@@ -85,8 +85,10 @@ export class SliceStore {
   }
 
   /** Marks every slice not yet reminded as reminded, so slices that predate the reminders are never announced. */
-  markAllReminded(now: string): void {
+  /** Marks every slice not reminded yet as reminded and returns how many slices exist in total. */
+  markAllReminded(now: string): number {
     this.db.prepare('UPDATE slices SET reminded_at = ? WHERE reminded_at IS NULL').run(now);
+    return Number((this.db.prepare('SELECT COUNT(*) AS n FROM slices').get() as { n: number }).n);
   }
 
   /** Summaries keyed by id, for hydrating prints and timeline items. */
