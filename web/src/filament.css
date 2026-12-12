@@ -90,6 +90,8 @@
 .fl-link .thumb {
   display: grid;
   place-items: center;
+  width: 52px;
+  height: 52px;
 }
 
 .fl-stats {
@@ -242,6 +244,7 @@ a.spool-card:active {
 .usage-bars,
 .result-legend {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin: 0;
   padding: 0;
