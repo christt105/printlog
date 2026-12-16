@@ -153,4 +153,7 @@ ALTER TABLE slices ADD COLUMN discarded_at TEXT;
   `
 ALTER TABLE models ADD COLUMN archived_at TEXT;
 `,
+  `
+ALTER TABLE slices ADD COLUMN thumbnail_render INTEGER;
+`,
 ];

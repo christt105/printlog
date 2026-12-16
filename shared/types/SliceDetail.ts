@@ -32,6 +32,8 @@ export interface SliceDetail {
   hasThumbnail: boolean;
   thumbnailWidth: number | null;
   thumbnailHeight: number | null;
+  /** The thumbnail was drawn by printlog from the toolpaths because the file has none. */
+  thumbnailGenerated: boolean;
   config: Record<string, string>;
   modelId: number | null;
   modelLink: ModelLink;

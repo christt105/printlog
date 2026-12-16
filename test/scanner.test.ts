@@ -1,7 +1,11 @@
 import { utimesSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { gcode, insertPrint, makeLibrary } from './library.ts';
+import { parseGcode } from '../server/gcode/parseGcode.ts';
+import { PREVIEW_VERSION } from '../server/preview/renderGcodePreview.ts';
+import { decodePng } from './decodePng.ts';
+import { cubeGcode, gcode, insertPrint, makeLibrary } from './library.ts';
 
 type Library = ReturnType<typeof makeLibrary>;
 
@@ -298,5 +302,79 @@ describe('auto link', () => {
       'CuboDeCalibracion.gcode': 1,
       'pieza.gcode': 0,
     });
+  });
+});
+
+describe('previews drawn from toolpaths', () => {
+  const thumbnailRow = (fileName: string) =>
+    lib.db.sqlite.prepare('SELECT id, thumbnail, thumbnail_width, thumbnail_height, thumbnail_render FROM slices WHERE file_name = ?').get(fileName) as unknown as {
+      id: number;
+      thumbnail: Uint8Array | null;
+      thumbnail_width: number | null;
+      thumbnail_height: number | null;
+      thumbnail_render: number | null;
+    };
+  const fixture = readFileSync(join(import.meta.dirname, 'fixtures', 'orca-soporte-ventilador-30.gcode'), 'utf8');
+
+  it('draws one for a new slice without an embedded thumbnail and keeps embedded ones', async () => {
+    lib.write('31.04_Impresiones/cubo_PLA_10m.gcode', cubeGcode());
+    lib.write('31.04_Impresiones/soporte-ventilador-30_PLA_29m54s.gcode', fixture);
+
+    expect(await lib.scanner.scan()).toMatchObject({ newSlices: 2, previews: 1 });
+    const cube = thumbnailRow('cubo_PLA_10m.gcode');
+    expect(cube).toMatchObject({ thumbnail_width: 400, thumbnail_height: 400, thumbnail_render: PREVIEW_VERSION });
+    expect(decodePng(cube.thumbnail!)).toMatchObject({ width: 400, height: 400 });
+    expect(lib.stores.slices.detail(cube.id)).toMatchObject({ hasThumbnail: true, thumbnailGenerated: true, thumbnailWidth: 400 });
+
+    const embedded = thumbnailRow('soporte-ventilador-30_PLA_29m54s.gcode');
+    expect(embedded.thumbnail_render).toBeNull();
+    expect(Buffer.from(embedded.thumbnail!).equals(parseGcode(fixture).thumbnail!.png)).toBe(true);
+    expect(lib.stores.slices.detail(embedded.id)).toMatchObject({ hasThumbnail: true, thumbnailGenerated: false });
+
+    expect(await lib.scanner.scan()).toMatchObject({ previews: 0 });
+  });
+
+  it('backfills slices indexed before previews existed and redraws ones from an older renderer', async () => {
+    lib.write('31.09_Archivo/viejo.gcode', cubeGcode({ salt: 'viejo' }));
+    lib.write('31.04_Impresiones/cubo.gcode', cubeGcode({ salt: 'cubo' }));
+    await lib.scanner.scan();
+    lib.db.sqlite.prepare("UPDATE slices SET thumbnail = NULL, thumbnail_width = NULL, thumbnail_height = NULL, thumbnail_render = NULL WHERE file_name = 'viejo.gcode'").run();
+    lib.db.sqlite.prepare("UPDATE slices SET thumbnail_render = 0 WHERE file_name = 'cubo.gcode'").run();
+
+    expect(await lib.scanner.scan()).toMatchObject({ hashed: 0, previews: 2 });
+    expect(thumbnailRow('viejo.gcode')).toMatchObject({ thumbnail_width: 400, thumbnail_render: PREVIEW_VERSION });
+    expect(thumbnailRow('cubo.gcode').thumbnail_render).toBe(PREVIEW_VERSION);
+  });
+
+  it('remembers files with nothing to draw and skips missing ones', async () => {
+    lib.write('31.04_Impresiones/vacio.gcode', gcode({ salt: 'vacio' }).replace('G1 X1 Y1 E1', ''));
+    lib.write('31.04_Impresiones/cubo.gcode', cubeGcode());
+    await lib.scanner.scan();
+    expect(thumbnailRow('vacio.gcode')).toMatchObject({ thumbnail: null, thumbnail_render: PREVIEW_VERSION });
+    expect(lib.stores.slices.needingPreview(PREVIEW_VERSION)).toEqual([]);
+
+    lib.db.sqlite.prepare("UPDATE slices SET thumbnail = NULL, thumbnail_render = NULL WHERE file_name = 'cubo.gcode'").run();
+    lib.remove('31.04_Impresiones/cubo.gcode');
+    lib.write('31.04_Impresiones/otro.gcode', gcode({ salt: 'otro' }));
+    expect(await lib.scanner.scan()).toMatchObject({ missingSlices: 1 });
+    expect(thumbnailRow('cubo.gcode').thumbnail).toBeNull();
+  });
+
+  it('never replaces an embedded thumbnail', async () => {
+    lib.write('31.04_Impresiones/soporte.gcode', fixture);
+    await lib.scanner.scan();
+    const { id, thumbnail } = thumbnailRow('soporte.gcode');
+    lib.stores.slices.setRenderedThumbnail(id, { width: 1, height: 1, png: Buffer.from('x') }, PREVIEW_VERSION);
+    expect(thumbnailRow('soporte.gcode')).toMatchObject({ thumbnail, thumbnail_render: null });
+  });
+
+  it('shows a model with the embedded thumbnail of a slice before a drawn one', async () => {
+    lib.write('31.02_Print_Ready/Soporte ventilador/soporte-ventilador-30.stl', 'solid a');
+    lib.write('31.04_Impresiones/soporte-ventilador-30_PLA_29m54s.gcode', fixture);
+    lib.write('31.04_Impresiones/soporte-ventilador-30_v2.gcode', cubeGcode());
+    await lib.scanner.scan();
+    const model = lib.stores.models.all().find((m) => m.name === 'Soporte ventilador')!;
+    expect(lib.stores.slices.listByModel(model.id)).toHaveLength(2);
+    expect(lib.stores.models.summary(model.id)!.thumbnailSliceId).toBe(thumbnailRow('soporte-ventilador-30_PLA_29m54s.gcode').id);
   });
 });

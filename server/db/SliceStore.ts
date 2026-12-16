@@ -3,6 +3,7 @@ import type { ModelLink } from '../../shared/types/ModelLink.ts';
 import type { SliceDetail } from '../../shared/types/SliceDetail.ts';
 import type { SliceFilament } from '../../shared/types/SliceFilament.ts';
 import type { SliceSummary } from '../../shared/types/SliceSummary.ts';
+import type { GcodeThumbnail } from '../gcode/GcodeThumbnail.ts';
 import type { SliceTime } from '../photos/SliceTime.ts';
 import type { NewSlice } from './NewSlice.ts';
 import { archivedSql } from './archivedSql.ts';
@@ -11,13 +12,14 @@ import { placeholders } from './placeholders.ts';
 import type { ReminderCandidate } from './ReminderCandidate.ts';
 import type { SliceLinkState } from './SliceLinkState.ts';
 import type { SliceLocation } from './SliceLocation.ts';
+import type { SlicePreviewJob } from './SlicePreviewJob.ts';
 import type { SliceRow } from './SliceRow.ts';
 
 function columns(archiveDirs: string[]): string {
   return `s.id, s.hash, s.path, s.file_name, s.size, s.mtime_ms, s.sliced_at, s.sliced_at_source, s.slicer, s.slicer_version,
   s.objects, s.estimated_seconds, s.layer_count, s.layer_height, s.first_layer_height, s.nozzle_temp, s.bed_temp, s.nozzle_diameter,
   s.filaments, s.total_grams, s.total_length_mm, s.total_cost, s.printer_profile, s.process_profile,
-  s.thumbnail IS NOT NULL AS has_thumbnail, s.thumbnail_width, s.thumbnail_height, s.config, s.model_id, s.model_link,
+  s.thumbnail IS NOT NULL AS has_thumbnail, s.thumbnail_width, s.thumbnail_height, s.thumbnail_render, s.config, s.model_id, s.model_link,
   s.model_link_reason, s.is_calibration, s.missing_since, s.first_seen, s.last_seen, s.reminded_at, s.discarded_at,
   ${archivedSql('s', archiveDirs)} AS archived,
   (SELECT COUNT(*) FROM prints p WHERE p.slice_id = s.id) AS print_count`;
@@ -163,6 +165,7 @@ export class SliceStore {
       hasThumbnail: row.has_thumbnail === 1,
       thumbnailWidth: row.thumbnail_width,
       thumbnailHeight: row.thumbnail_height,
+      thumbnailGenerated: row.has_thumbnail === 1 && row.thumbnail_render !== null,
       config: parseJson<Record<string, string>>(row.config, {}),
       modelId: row.model_id,
       modelLink: row.model_link,
@@ -182,11 +185,36 @@ export class SliceStore {
     return row ? parseJson<Record<string, string>>(row.config, {}) : null;
   }
 
-  thumbnail(id: number): { png: Uint8Array; hash: string } | null {
-    const row = this.db.prepare('SELECT thumbnail, hash FROM slices WHERE id = ?').get(id) as
-      | { thumbnail: Uint8Array | null; hash: string }
+  /** The thumbnail bytes, the G-code hash and the renderer version that drew it (null when embedded). */
+  thumbnail(id: number): { png: Uint8Array; hash: string; render: number | null } | null {
+    const row = this.db.prepare('SELECT thumbnail, hash, thumbnail_render FROM slices WHERE id = ?').get(id) as
+      | { thumbnail: Uint8Array | null; hash: string; thumbnail_render: number | null }
       | undefined;
-    return row?.thumbnail ? { png: row.thumbnail, hash: row.hash } : null;
+    return row?.thumbnail ? { png: row.thumbnail, hash: row.hash, render: row.thumbnail_render } : null;
+  }
+
+  /**
+   * Present slices that have no embedded thumbnail and were not drawn by this version of the renderer yet:
+   * never tried, or drawn (or tried) by an older one.
+   */
+  needingPreview(version: number): SlicePreviewJob[] {
+    return this.db
+      .prepare(
+        `SELECT id, path, config, nozzle_diameter FROM slices
+         WHERE missing_since IS NULL AND ((thumbnail IS NULL AND thumbnail_render IS NULL) OR thumbnail_render < ?)
+         ORDER BY id`,
+      )
+      .all(version) as unknown as SlicePreviewJob[];
+  }
+
+  /** Stores a thumbnail drawn from the toolpaths (or null when there was nothing to draw). Never replaces an embedded one. */
+  setRenderedThumbnail(id: number, thumbnail: GcodeThumbnail | null, version: number): void {
+    this.db
+      .prepare(
+        `UPDATE slices SET thumbnail = ?, thumbnail_width = ?, thumbnail_height = ?, thumbnail_render = ?
+         WHERE id = ? AND (thumbnail IS NULL OR thumbnail_render IS NOT NULL)`,
+      )
+      .run(thumbnail?.png ?? null, thumbnail?.width ?? null, thumbnail?.height ?? null, version, id);
   }
 
   objects(id: number): string[] {

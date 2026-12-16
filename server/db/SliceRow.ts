@@ -27,6 +27,8 @@ export interface SliceRow {
   has_thumbnail: number;
   thumbnail_width: number | null;
   thumbnail_height: number | null;
+  /** Version of the toolpath renderer that drew the thumbnail (or tried to); null for embedded thumbnails. */
+  thumbnail_render: number | null;
   config: string;
   model_id: number | null;
   model_link: 'auto' | 'manual' | 'none';

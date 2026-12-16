@@ -41,11 +41,12 @@ const periodic = new PeriodicScanner(
   config.scanIntervalSeconds,
   (report) => {
     reminders?.start();
-    if (report.hashed > 0 || report.missingSlices > 0 || report.missingModelFiles > 0 || report.linkChanges > 0) {
+    if (report.hashed > 0 || report.missingSlices > 0 || report.missingModelFiles > 0 || report.linkChanges > 0 || report.previews > 0) {
       console.log(
         `Escaneo: ${report.gcodes} gcode, ${report.modelFiles} archivos de modelo; ${report.newSlices} laminados nuevos, ` +
           `${report.movedSlices} movidos, ${report.missingSlices} desaparecidos; ${report.newModelFiles} archivos de modelo nuevos, ` +
-          `${report.newModels} modelos nuevos; ${report.linkChanges} enlaces cambiados; ${report.hashed} leídos en ${report.durationMs} ms`,
+          `${report.newModels} modelos nuevos; ${report.linkChanges} enlaces cambiados; ${report.previews} vistas previas dibujadas; ` +
+          `${report.hashed} leídos en ${report.durationMs} ms`,
       );
     }
   },

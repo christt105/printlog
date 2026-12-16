@@ -725,6 +725,11 @@ a.card.item:active {
   inset: 0;
 }
 
+.hero-note {
+  margin: 6px 0 0;
+  font-size: 0.8125rem;
+}
+
 .detail-title {
   margin: 16px 0 4px;
   font-size: 1.25rem;

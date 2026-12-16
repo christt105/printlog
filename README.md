@@ -25,7 +25,7 @@ Self-hosted, mobile-first diary of 3D prints, for a printer with no network conn
 ## Features
 
 - **Diary:** one timeline of prints, slices not printed yet and printer events (maintenance, calibration, mods), grouped by day, with search and filters.
-- **Slices:** thumbnail, times, filament per extruder, profiles and the full settings block; toolpath viewer with a layer slider; side by side comparison of two slices.
+- **Slices:** thumbnail (drawn from the toolpaths when the G-code has none), times, filament per extruder, profiles and the full settings block; toolpath viewer with a layer slider; side by side comparison of two slices.
 - **Models:** every model folder or file with its slices, prints, source URL, author, license and notes; 3D viewer for STL, 3MF and OBJ.
 - **Prints:** one entry per attempt with result, defects, rating, grams, spool, notes, conclusion and calibration values. Start one from a slice or from a photo (the latest slice before the photo is suggested).
 - **Photos stay in Immich:** only asset ids are stored; thumbnails are proxied, photos taken during and after the print are suggested, and photos taken in the app are uploaded to an album.
@@ -122,4 +122,4 @@ LIBRARY_DIR=/path/to/library DATA_DIR=./data npm run dev:server
 npm run dev:web
 ```
 
-`server/` holds the Hono API, the SQLite stores, the G-code parser and the library scanner, `shared/` the types and logic shared with the web app, and `web/` the Preact app built with Vite. The PWA icons in `web/public/` are drawn by `npm run icons` (`scripts/generate-icons.ts`, no dependencies); edit the shapes there and in `web/public/icon.svg` together. Test fixtures in `test/fixtures/` are real OrcaSlicer and Cura exports trimmed to their header, thumbnails, object markers, footer and settings.
+`server/` holds the Hono API, the SQLite stores, the G-code parser, the toolpath preview renderer and the library scanner, `shared/` the types and logic shared with the web app, and `web/` the Preact app built with Vite. The PWA icons in `web/public/` are drawn by `npm run icons` (`scripts/generate-icons.ts`, no dependencies); edit the shapes there and in `web/public/icon.svg` together. Test fixtures in `test/fixtures/` are real OrcaSlicer and Cura exports trimmed to their header, thumbnails, object markers, footer and settings.
