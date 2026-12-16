@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { posix } from 'node:path';
+import { join, posix } from 'node:path';
 import { toLocalDateTime } from '../../shared/localDateTime.ts';
 import type { Database } from '../db/Database.ts';
 import type { ModelFileRow } from '../db/ModelFileRow.ts';
@@ -8,6 +8,7 @@ import { parseJson } from '../db/parseJson.ts';
 import type { SliceLocation } from '../db/SliceLocation.ts';
 import type { Stores } from '../db/Stores.ts';
 import { parseGcode } from '../gcode/parseGcode.ts';
+import { PREVIEW_VERSION, renderGcodePreview } from '../preview/renderGcodePreview.ts';
 import { fileStem } from './fileStem.ts';
 import { findAutoLink } from './findAutoLink.ts';
 import { hashFile } from './hashFile.ts';
@@ -37,6 +38,7 @@ function emptyReport(): ScanReport {
     hashed: 0,
     pending: 0,
     linkChanges: 0,
+    previews: 0,
     complete: true,
     durationMs: 0,
   };
@@ -82,6 +84,7 @@ export class LibraryScanner {
     this.gate.retain(new Set([...walk.gcodes, ...walk.modelFiles].map((e) => e.path)));
     report.pending = this.gate.pending;
     report.linkChanges = this.relink();
+    report.previews = await this.renderPreviews();
     report.durationMs = this.now() - started;
     return report;
   }
@@ -185,6 +188,34 @@ export class LibraryScanner {
         report.missingSlices++;
       }
     }
+  }
+
+  /**
+   * Draws a thumbnail from the toolpaths of every present slice whose file has none, new ones and ones indexed
+   * before printlog could draw them. Embedded thumbnails are never replaced. Returns how many were drawn.
+   */
+  private async renderPreviews(): Promise<number> {
+    let drawn = 0;
+    for (const job of this.stores.slices.needingPreview(PREVIEW_VERSION)) {
+      let text: string;
+      try {
+        text = await readFile(join(this.options.libraryDir, job.path), 'utf8');
+      } catch (err) {
+        this.log(`No se pudo leer ${job.path} para dibujar su vista previa: ${(err as Error).message}`);
+        continue;
+      }
+      let thumbnail = null;
+      try {
+        thumbnail = renderGcodePreview(text, parseJson<Record<string, string>>(job.config, {}), job.nozzle_diameter);
+      } catch (err) {
+        this.log(`No se pudo dibujar la vista previa de ${job.path}: ${(err as Error).message}`);
+      }
+      this.stores.slices.setRenderedThumbnail(job.id, thumbnail, PREVIEW_VERSION);
+      if (thumbnail) drawn++;
+      // Drawing is synchronous: let requests through between files.
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    return drawn;
   }
 
   /** True when the file a slice points at is still in the library with the size and mtime it was indexed with. */

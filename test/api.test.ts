@@ -164,6 +164,7 @@ describe('slices', () => {
       estimatedSeconds: 1794,
       hasThumbnail: true,
       thumbnailWidth: 300,
+      thumbnailGenerated: false,
       modelLink: 'auto',
       modelLinkReason: 'object:soporte-ventilador-30.stl',
       isCalibration: false,
@@ -183,7 +184,15 @@ describe('slices', () => {
     expect([...bytes.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
     const again = await app.request(`/api/slices/${ids.soporte}/thumbnail`, { headers: { 'if-none-match': res.headers.get('etag')! } });
     expect(again.status).toBe(304);
-    expect((await app.request(`/api/slices/${ids.suelto}/thumbnail`)).status).toBe(404);
+    expect((await app.request('/api/slices/999/thumbnail')).status).toBe(404);
+  });
+
+  it('serves a preview drawn from the toolpaths when the file has no thumbnail, with its own ETag', async () => {
+    expect(await get(`/api/slices/${ids.suelto}`)).toMatchObject({ hasThumbnail: true, thumbnailGenerated: true, thumbnailWidth: 400 });
+    const res = await app.request(`/api/slices/${ids.suelto}/thumbnail`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/png');
+    expect(res.headers.get('etag')).toMatch(/^"[0-9a-f]{64}-r\d+"$/);
   });
 
   it('serves the G-code and answers 404 once it is gone', async () => {

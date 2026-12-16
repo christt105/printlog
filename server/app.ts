@@ -127,7 +127,8 @@ export function createApp({ stores, libraryDir, relink, immich, immichPublicUrl,
     const id = parseId(c.req.param('id'));
     const thumbnail = id ? stores.slices.thumbnail(id) : null;
     if (!thumbnail) return notFound(c);
-    const etag = `"${thumbnail.hash}"`;
+    // A drawn preview changes when the renderer does, while the G-code (and its hash) stays the same.
+    const etag = thumbnail.render === null ? `"${thumbnail.hash}"` : `"${thumbnail.hash}-r${thumbnail.render}"`;
     const headers = { etag, 'cache-control': 'private, max-age=86400' };
     if (c.req.header('if-none-match') === etag) return c.body(null, 304, headers);
     return c.body(thumbnail.png as Uint8Array<ArrayBuffer>, 200, { ...headers, 'content-type': 'image/png' });

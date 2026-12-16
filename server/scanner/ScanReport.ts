@@ -16,6 +16,8 @@ export interface ScanReport {
   /** Files waiting to keep their size and mtime long enough. */
   pending: number;
   linkChanges: number;
+  /** Thumbnails drawn from the toolpaths of slices whose file has none. */
+  previews: number;
   complete: boolean;
   durationMs: number;
 }
