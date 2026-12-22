@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { encodePng } from '../server/preview/encodePng.ts';
+import { isOpenPart } from '../server/preview/isOpenPart.ts';
 import { parseToolpaths } from '../server/preview/parseToolpaths.ts';
 import { renderGcodePreview } from '../server/preview/renderGcodePreview.ts';
 import { renderToolpaths } from '../server/preview/renderToolpaths.ts';
@@ -76,6 +77,26 @@ describe('parseToolpaths', () => {
   });
 });
 
+describe('isOpenPart', () => {
+  it('is true in spiral vase mode, whatever the slicer calls it', () => {
+    expect(isOpenPart({ spiral_mode: '1', top_shell_layers: '0', bottom_shell_layers: '3' })).toBe(true);
+    expect(isOpenPart({ spiral_vase: '1' })).toBe(true);
+  });
+
+  it('is true without top layers only when there is no infill either', () => {
+    expect(isOpenPart({ spiral_mode: '0', top_shell_layers: '0', sparse_infill_density: '0%' })).toBe(true);
+    expect(isOpenPart({ top_solid_layers: '0', fill_density: '0%' })).toBe(true);
+    expect(isOpenPart({ top_shell_layers: '0', sparse_infill_density: '15%' })).toBe(false);
+    expect(isOpenPart({ top_shell_layers: '0' })).toBe(false);
+  });
+
+  it('is false for closed parts, a missing bottom and unknown settings', () => {
+    expect(isOpenPart({ spiral_mode: '0', top_shell_layers: '5', bottom_shell_layers: '3', sparse_infill_density: '0%' })).toBe(false);
+    expect(isOpenPart({ spiral_mode: '0', top_shell_layers: '5', bottom_shell_layers: '0', sparse_infill_density: '0%' })).toBe(false);
+    expect(isOpenPart({})).toBe(false);
+  });
+});
+
 describe('renderToolpaths', () => {
   const pixel = (image: ReturnType<typeof decodePng>, x: number, y: number) => [...image.rgba.subarray((y * image.width + x) * 4, (y * image.width + x) * 4 + 4)];
 
@@ -108,6 +129,27 @@ describe('renderToolpaths', () => {
     expect(opaque).toBeGreaterThan(1000);
     // The purge line in the start G-code is left out, so the cube fills the picture.
     expect(Math.max(right - left, bottom - top)).toBeGreaterThan(330);
+  });
+
+  it('shows the opening and the inside of the far wall of a thin ring', () => {
+    const lines = ['M83', ';TYPE:Outer wall', 'G0 X30 Y0 Z0.2'];
+    for (let layer = 0; layer < 20; layer++) {
+      const z = (layer + 1) * 0.2;
+      lines.push(`G3 X-30 Y0 Z${z.toFixed(2)} I-30 J0 E1`, `G3 X30 Y0 Z${(z + 0.1).toFixed(2)} I30 J0 E1`);
+    }
+    const image = decodePng(renderGcodePreview(lines.join('\n'), { spiral_mode: '1' }, 0.4)!.png);
+    const runs: number[][] = [];
+    for (let y = 0; y < 400; y++) {
+      if (pixel(image, 200, y)[3] === 0) continue;
+      const last = runs.at(-1);
+      if (last && last[1] === y - 1) last[1] = y;
+      else runs.push([y, y]);
+    }
+    expect(runs).toHaveLength(2);
+    const [far, near] = runs as [number[], number[]];
+    expect(far[1]! - far[0]!).toBeGreaterThan(10);
+    expect(near[1]! - near[0]!).toBeGreaterThan(10);
+    expect(near[0]! - far[1]!).toBeGreaterThan(100);
   });
 
   it('uses the fallback colour without a filament colour and returns null with nothing to draw', () => {

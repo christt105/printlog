@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseGcode } from '../server/gcode/parseGcode.ts';
 import { PREVIEW_VERSION } from '../server/preview/renderGcodePreview.ts';
+import { encodePng } from '../server/preview/encodePng.ts';
 import { decodePng } from './decodePng.ts';
 import { cubeGcode, gcode, insertPrint, makeLibrary } from './library.ts';
 
@@ -307,13 +308,16 @@ describe('auto link', () => {
 
 describe('previews drawn from toolpaths', () => {
   const thumbnailRow = (fileName: string) =>
-    lib.db.sqlite.prepare('SELECT id, thumbnail, thumbnail_width, thumbnail_height, thumbnail_render FROM slices WHERE file_name = ?').get(fileName) as unknown as {
+    lib.db.sqlite.prepare('SELECT id, thumbnail, thumbnail_width, thumbnail_height, thumbnail_render, preview_checked FROM slices WHERE file_name = ?').get(fileName) as unknown as {
       id: number;
       thumbnail: Uint8Array | null;
       thumbnail_width: number | null;
       thumbnail_height: number | null;
       thumbnail_render: number | null;
+      preview_checked: number | null;
     };
+  const solidPng = encodePng(300, 300, new Uint8Array(300 * 300 * 4).fill(200));
+  const vase = (salt = '') => cubeGcode({ salt, thumbnail: solidPng, config: { spiral_mode: '1', top_shell_layers: '0', sparse_infill_density: '0%' } });
   const fixture = readFileSync(join(import.meta.dirname, 'fixtures', 'orca-soporte-ventilador-30.gcode'), 'utf8');
 
   it('draws one for a new slice without an embedded thumbnail and keeps embedded ones', async () => {
@@ -338,8 +342,8 @@ describe('previews drawn from toolpaths', () => {
     lib.write('31.09_Archivo/viejo.gcode', cubeGcode({ salt: 'viejo' }));
     lib.write('31.04_Impresiones/cubo.gcode', cubeGcode({ salt: 'cubo' }));
     await lib.scanner.scan();
-    lib.db.sqlite.prepare("UPDATE slices SET thumbnail = NULL, thumbnail_width = NULL, thumbnail_height = NULL, thumbnail_render = NULL WHERE file_name = 'viejo.gcode'").run();
-    lib.db.sqlite.prepare("UPDATE slices SET thumbnail_render = 0 WHERE file_name = 'cubo.gcode'").run();
+    lib.db.sqlite.prepare("UPDATE slices SET thumbnail = NULL, thumbnail_width = NULL, thumbnail_height = NULL, thumbnail_render = NULL, preview_checked = NULL WHERE file_name = 'viejo.gcode'").run();
+    lib.db.sqlite.prepare("UPDATE slices SET thumbnail_render = 0, preview_checked = 0 WHERE file_name = 'cubo.gcode'").run();
 
     expect(await lib.scanner.scan()).toMatchObject({ hashed: 0, previews: 2 });
     expect(thumbnailRow('viejo.gcode')).toMatchObject({ thumbnail_width: 400, thumbnail_render: PREVIEW_VERSION });
@@ -353,19 +357,64 @@ describe('previews drawn from toolpaths', () => {
     expect(thumbnailRow('vacio.gcode')).toMatchObject({ thumbnail: null, thumbnail_render: PREVIEW_VERSION });
     expect(lib.stores.slices.needingPreview(PREVIEW_VERSION)).toEqual([]);
 
-    lib.db.sqlite.prepare("UPDATE slices SET thumbnail = NULL, thumbnail_render = NULL WHERE file_name = 'cubo.gcode'").run();
+    lib.db.sqlite.prepare("UPDATE slices SET thumbnail = NULL, thumbnail_render = NULL, preview_checked = NULL WHERE file_name = 'cubo.gcode'").run();
     lib.remove('31.04_Impresiones/cubo.gcode');
     lib.write('31.04_Impresiones/otro.gcode', gcode({ salt: 'otro' }));
     expect(await lib.scanner.scan()).toMatchObject({ missingSlices: 1 });
     expect(thumbnailRow('cubo.gcode').thumbnail).toBeNull();
   });
 
-  it('never replaces an embedded thumbnail', async () => {
+  it('draws an open part instead of its embedded thumbnail', async () => {
+    lib.write('31.04_Impresiones/jarron.gcode', vase());
+    lib.write('31.04_Impresiones/cerrado.gcode', cubeGcode({ thumbnail: solidPng, config: { spiral_mode: '0', top_shell_layers: '5' } }));
+
+    expect(await lib.scanner.scan()).toMatchObject({ newSlices: 2, previews: 1 });
+    const drawn = thumbnailRow('jarron.gcode');
+    expect(drawn).toMatchObject({ thumbnail_width: 400, thumbnail_render: PREVIEW_VERSION });
+    expect(lib.stores.slices.detail(drawn.id)).toMatchObject({ thumbnailGenerated: true });
+    const closed = thumbnailRow('cerrado.gcode');
+    expect(closed).toMatchObject({ thumbnail_width: 300, thumbnail_render: null });
+    expect(Buffer.from(closed.thumbnail!).equals(solidPng)).toBe(true);
+
+    expect(await lib.scanner.scan()).toMatchObject({ previews: 0 });
+  });
+
+  it('corrects open parts indexed before this rule without hashing them again', async () => {
+    lib.write('31.04_Impresiones/jarron.gcode', vase());
     lib.write('31.04_Impresiones/soporte.gcode', fixture);
     await lib.scanner.scan();
-    const { id, thumbnail } = thumbnailRow('soporte.gcode');
-    lib.stores.slices.setRenderedThumbnail(id, { width: 1, height: 1, png: Buffer.from('x') }, PREVIEW_VERSION);
-    expect(thumbnailRow('soporte.gcode')).toMatchObject({ thumbnail, thumbnail_render: null });
+    lib.db.sqlite
+      .prepare("UPDATE slices SET thumbnail = ?, thumbnail_width = 300, thumbnail_height = 300, thumbnail_render = NULL, embedded_replaced = 0 WHERE file_name = 'jarron.gcode'")
+      .run(solidPng);
+    lib.db.sqlite.prepare('UPDATE slices SET preview_checked = NULL').run();
+
+    expect(await lib.scanner.scan()).toMatchObject({ hashed: 0, newSlices: 0, previews: 1 });
+    expect(thumbnailRow('jarron.gcode')).toMatchObject({ thumbnail_width: 400, thumbnail_render: PREVIEW_VERSION });
+    expect(thumbnailRow('soporte.gcode')).toMatchObject({ thumbnail_width: 300, thumbnail_render: null });
+  });
+
+  it('keeps the embedded thumbnail of an open part with nothing to draw, without trying again', async () => {
+    lib.write('31.04_Impresiones/jarron.gcode', vase().replace(/^G1 .*$/gm, ''));
+    expect(await lib.scanner.scan()).toMatchObject({ previews: 0 });
+    const kept = thumbnailRow('jarron.gcode');
+    expect(kept).toMatchObject({ thumbnail_width: 300, thumbnail_render: null, preview_checked: PREVIEW_VERSION });
+    expect(Buffer.from(kept.thumbnail!).equals(solidPng)).toBe(true);
+    expect(lib.stores.slices.needingPreview(PREVIEW_VERSION)).toEqual([]);
+  });
+
+  it('shows a model with the newest open part, not with the embedded thumbnail of an older missing one', async () => {
+    lib.write('31.02_Print_Ready/Jarron/jarron.stl', 'solid a');
+    lib.write('31.04_Impresiones/jarron.gcode', vase('1'));
+    await lib.scanner.scan();
+    lib.db.sqlite
+      .prepare("UPDATE slices SET thumbnail = ?, thumbnail_render = NULL, embedded_replaced = 0, sliced_at = '2026-12-01T10:00:00'")
+      .run(solidPng);
+    lib.remove('31.04_Impresiones/jarron.gcode');
+    lib.write('31.04_Impresiones/jarron_v2.gcode', vase('2'));
+    await lib.scanner.scan();
+    const model = lib.stores.models.all().find((m) => m.name === 'Jarron')!;
+    expect(lib.stores.slices.listByModel(model.id)).toHaveLength(2);
+    expect(lib.stores.models.summary(model.id)!.thumbnailSliceId).toBe(thumbnailRow('jarron_v2.gcode').id);
   });
 
   it('shows a model with the embedded thumbnail of a slice before a drawn one', async () => {

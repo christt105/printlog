@@ -156,4 +156,9 @@ ALTER TABLE models ADD COLUMN archived_at TEXT;
   `
 ALTER TABLE slices ADD COLUMN thumbnail_render INTEGER;
 `,
+  `
+ALTER TABLE slices ADD COLUMN preview_checked INTEGER;
+ALTER TABLE slices ADD COLUMN embedded_replaced INTEGER NOT NULL DEFAULT 0;
+UPDATE slices SET preview_checked = thumbnail_render;
+`,
 ];

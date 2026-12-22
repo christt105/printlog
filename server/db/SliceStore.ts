@@ -193,28 +193,31 @@ export class SliceStore {
     return row?.thumbnail ? { png: row.thumbnail, hash: row.hash, render: row.thumbnail_render } : null;
   }
 
-  /**
-   * Present slices that have no embedded thumbnail and were not drawn by this version of the renderer yet:
-   * never tried, or drawn (or tried) by an older one.
-   */
+  /** Present slices this version of the preview renderer has not looked at yet, with or without an embedded thumbnail. */
   needingPreview(version: number): SlicePreviewJob[] {
     return this.db
       .prepare(
-        `SELECT id, path, config, nozzle_diameter FROM slices
-         WHERE missing_since IS NULL AND ((thumbnail IS NULL AND thumbnail_render IS NULL) OR thumbnail_render < ?)
+        `SELECT id, path, config, nozzle_diameter, thumbnail IS NOT NULL AS has_thumbnail, thumbnail_render FROM slices
+         WHERE missing_since IS NULL AND (preview_checked IS NULL OR preview_checked < ?)
          ORDER BY id`,
       )
       .all(version) as unknown as SlicePreviewJob[];
   }
 
-  /** Stores a thumbnail drawn from the toolpaths (or null when there was nothing to draw). Never replaces an embedded one. */
+  /** Records that the current thumbnail stays, so the slice is not looked at again until the renderer changes. */
+  keepThumbnail(id: number, version: number): void {
+    this.db.prepare('UPDATE slices SET preview_checked = ? WHERE id = ?').run(version, id);
+  }
+
+  /** Stores a thumbnail drawn from the toolpaths, or null when there was nothing to draw. */
   setRenderedThumbnail(id: number, thumbnail: GcodeThumbnail | null, version: number): void {
     this.db
       .prepare(
-        `UPDATE slices SET thumbnail = ?, thumbnail_width = ?, thumbnail_height = ?, thumbnail_render = ?
-         WHERE id = ? AND (thumbnail IS NULL OR thumbnail_render IS NOT NULL)`,
+        `UPDATE slices SET embedded_replaced = embedded_replaced OR (thumbnail IS NOT NULL AND thumbnail_render IS NULL),
+           thumbnail = ?, thumbnail_width = ?, thumbnail_height = ?, thumbnail_render = ?, preview_checked = ?
+         WHERE id = ?`,
       )
-      .run(thumbnail?.png ?? null, thumbnail?.width ?? null, thumbnail?.height ?? null, version, id);
+      .run(thumbnail?.png ?? null, thumbnail?.width ?? null, thumbnail?.height ?? null, version, version, id);
   }
 
   objects(id: number): string[] {
