@@ -32,7 +32,7 @@ export interface SliceDetail {
   hasThumbnail: boolean;
   thumbnailWidth: number | null;
   thumbnailHeight: number | null;
-  /** The thumbnail was drawn by printlog from the toolpaths because the file has none. */
+  /** The thumbnail was drawn by printlog from the toolpaths because the file has none, or has one that shows an open part closed. */
   thumbnailGenerated: boolean;
   config: Record<string, string>;
   modelId: number | null;

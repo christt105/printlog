@@ -84,7 +84,7 @@ export function SlicePage({ id }: { id: number }) {
       <div class="hero" style={{ aspectRatio: aspect }}>
         <Thumb sources={slice.hasThumbnail ? [sliceThumbUrl(slice.id)] : []} class="fill" alt={slice.fileName} />
       </div>
-      {slice.thumbnailGenerated && <p class="muted hero-note">Vista dibujada a partir de las trayectorias: el archivo no trae miniatura.</p>}
+      {slice.thumbnailGenerated && <p class="muted hero-note">Vista dibujada a partir de las trayectorias, no es la miniatura del archivo.</p>}
 
       <h2 class="detail-title">{slice.fileName}</h2>
       <p class="detail-meta">

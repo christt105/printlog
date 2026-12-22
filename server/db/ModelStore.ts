@@ -23,7 +23,7 @@ function summaryColumns(archiveDirs: string[]): string {
   (SELECT MAX(p.started_at) FROM prints p LEFT JOIN slices s ON s.id = p.slice_id WHERE COALESCE(p.model_id, s.model_id) = m.id) AS last_printed_at,
   (SELECT COUNT(*) FROM slices s WHERE s.model_id = m.id AND s.discarded_at IS NULL AND NOT ${archivedSql('s', archiveDirs)}) AS active_slice_count,
   (SELECT MAX(s.sliced_at) FROM slices s WHERE s.model_id = m.id AND s.discarded_at IS NULL AND NOT ${archivedSql('s', archiveDirs)}) AS last_active_slice_at,
-  (SELECT s.id FROM slices s WHERE s.model_id = m.id AND s.thumbnail IS NOT NULL ORDER BY s.thumbnail_render IS NOT NULL, s.sliced_at DESC, s.id DESC LIMIT 1) AS thumbnail_slice_id`;
+  (SELECT s.id FROM slices s WHERE s.model_id = m.id AND s.thumbnail IS NOT NULL ORDER BY s.thumbnail_render IS NOT NULL AND NOT s.embedded_replaced, s.sliced_at DESC, s.id DESC LIMIT 1) AS thumbnail_slice_id`;
 }
 
 /** Reads and writes the `models` table. */

@@ -8,6 +8,7 @@ import { parseJson } from '../db/parseJson.ts';
 import type { SliceLocation } from '../db/SliceLocation.ts';
 import type { Stores } from '../db/Stores.ts';
 import { parseGcode } from '../gcode/parseGcode.ts';
+import { isOpenPart } from '../preview/isOpenPart.ts';
 import { PREVIEW_VERSION, renderGcodePreview } from '../preview/renderGcodePreview.ts';
 import { fileStem } from './fileStem.ts';
 import { findAutoLink } from './findAutoLink.ts';
@@ -191,12 +192,18 @@ export class LibraryScanner {
   }
 
   /**
-   * Draws a thumbnail from the toolpaths of every present slice whose file has none, new ones and ones indexed
-   * before printlog could draw them. Embedded thumbnails are never replaced. Returns how many were drawn.
+   * Draws a thumbnail from the toolpaths of every present slice whose file has none, or has one that shows an open
+   * part closed. Covers new slices and ones indexed before. Other embedded thumbnails stay, and so does one with
+   * nothing to draw in its place. Returns how many were drawn.
    */
   private async renderPreviews(): Promise<number> {
     let drawn = 0;
     for (const job of this.stores.slices.needingPreview(PREVIEW_VERSION)) {
+      const config = parseJson<Record<string, string>>(job.config, {});
+      if (job.has_thumbnail && job.thumbnail_render === null && !isOpenPart(config)) {
+        this.stores.slices.keepThumbnail(job.id, PREVIEW_VERSION);
+        continue;
+      }
       let text: string;
       try {
         text = await readFile(join(this.options.libraryDir, job.path), 'utf8');
@@ -206,11 +213,12 @@ export class LibraryScanner {
       }
       let thumbnail = null;
       try {
-        thumbnail = renderGcodePreview(text, parseJson<Record<string, string>>(job.config, {}), job.nozzle_diameter);
+        thumbnail = renderGcodePreview(text, config, job.nozzle_diameter);
       } catch (err) {
         this.log(`No se pudo dibujar la vista previa de ${job.path}: ${(err as Error).message}`);
       }
-      this.stores.slices.setRenderedThumbnail(job.id, thumbnail, PREVIEW_VERSION);
+      if (job.has_thumbnail && !thumbnail) this.stores.slices.keepThumbnail(job.id, PREVIEW_VERSION);
+      else this.stores.slices.setRenderedThumbnail(job.id, thumbnail, PREVIEW_VERSION);
       if (thumbnail) drawn++;
       // Drawing is synchronous: let requests through between files.
       await new Promise((resolve) => setImmediate(resolve));
