@@ -47,6 +47,8 @@ async function loadObject(url: string, ext: ModelViewerProps['ext'], material: M
     if (child instanceof Mesh) {
       child.material = material;
       if (!child.geometry.getAttribute('normal')) {
+        // Normals averaged over vertices shared across sharp edges would shade holes away.
+        if (child.geometry.index) child.geometry = child.geometry.toNonIndexed();
         child.geometry.computeVertexNormals();
       }
     }
