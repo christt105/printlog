@@ -14,6 +14,7 @@ import type { SliceLinkState } from './SliceLinkState.ts';
 import type { SliceLocation } from './SliceLocation.ts';
 import type { SlicePreviewJob } from './SlicePreviewJob.ts';
 import type { SliceRow } from './SliceRow.ts';
+import { thumbnailVersion } from './thumbnailVersion.ts';
 
 function columns(archiveDirs: string[]): string {
   return `s.id, s.hash, s.path, s.file_name, s.size, s.mtime_ms, s.sliced_at, s.sliced_at_source, s.slicer, s.slicer_version,
@@ -41,6 +42,7 @@ export function toSliceSummary(row: SliceRow): SliceSummary {
     totalGrams: row.total_grams,
     filamentTypes: [...new Set(filaments.map((f) => f.type).filter((t): t is string => t !== null))],
     hasThumbnail: row.has_thumbnail === 1,
+    thumbnailVersion: row.has_thumbnail === 1 ? thumbnailVersion(row.hash, row.thumbnail_render) : null,
     isCalibration: row.is_calibration === 1,
     missing: row.missing_since !== null,
     modelId: row.model_id,
@@ -163,6 +165,7 @@ export class SliceStore {
       printerProfile: row.printer_profile,
       processProfile: row.process_profile,
       hasThumbnail: row.has_thumbnail === 1,
+      thumbnailVersion: row.has_thumbnail === 1 ? thumbnailVersion(row.hash, row.thumbnail_render) : null,
       thumbnailWidth: row.thumbnail_width,
       thumbnailHeight: row.thumbnail_height,
       thumbnailGenerated: row.has_thumbnail === 1 && row.thumbnail_render !== null,
@@ -185,12 +188,12 @@ export class SliceStore {
     return row ? parseJson<Record<string, string>>(row.config, {}) : null;
   }
 
-  /** The thumbnail bytes, the G-code hash and the renderer version that drew it (null when embedded). */
-  thumbnail(id: number): { png: Uint8Array; hash: string; render: number | null } | null {
+  /** The thumbnail bytes and the version that identifies them. */
+  thumbnail(id: number): { png: Uint8Array; version: string } | null {
     const row = this.db.prepare('SELECT thumbnail, hash, thumbnail_render FROM slices WHERE id = ?').get(id) as
       | { thumbnail: Uint8Array | null; hash: string; thumbnail_render: number | null }
       | undefined;
-    return row?.thumbnail ? { png: row.thumbnail, hash: row.hash, render: row.thumbnail_render } : null;
+    return row?.thumbnail ? { png: row.thumbnail, version: thumbnailVersion(row.hash, row.thumbnail_render) } : null;
   }
 
   /** Present slices this version of the preview renderer has not looked at yet, with or without an embedded thumbnail. */

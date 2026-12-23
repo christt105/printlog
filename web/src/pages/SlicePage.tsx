@@ -82,7 +82,7 @@ export function SlicePage({ id }: { id: number }) {
       <PageHeader title="Laminado" back="/" />
 
       <div class="hero" style={{ aspectRatio: aspect }}>
-        <Thumb sources={slice.hasThumbnail ? [sliceThumbUrl(slice.id)] : []} class="fill" alt={slice.fileName} />
+        <Thumb sources={slice.hasThumbnail ? [sliceThumbUrl(slice.id, slice.thumbnailVersion)] : []} class="fill" alt={slice.fileName} />
       </div>
       {slice.thumbnailGenerated && <p class="muted hero-note">Vista dibujada a partir de las trayectorias, no es la miniatura del archivo.</p>}
 
@@ -161,7 +161,7 @@ export function SlicePage({ id }: { id: number }) {
         <div class="card model-link">
           {slice.model ? (
             <a class="item" href={`#/modelo/${slice.model.id}`}>
-              <Thumb sources={slice.model.thumbnailSliceId !== null ? [sliceThumbUrl(slice.model.thumbnailSliceId)] : []} />
+              <Thumb sources={slice.model.thumbnailSliceId !== null ? [sliceThumbUrl(slice.model.thumbnailSliceId, slice.model.thumbnailVersion)] : []} />
               <div class="item-body">
                 <div class="item-title">{slice.model.name}</div>
                 <div class="item-sub">{slice.modelLink === 'manual' ? 'Elegido a mano' : linkReasonText(slice.modelLinkReason)}</div>

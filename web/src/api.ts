@@ -135,8 +135,9 @@ export async function setSliceModel(sliceId: number, modelId: number | null): Pr
   return detail;
 }
 
-export function sliceThumbUrl(sliceId: number): string {
-  return `/api/slices/${sliceId}/thumbnail`;
+/** The version makes the URL change with the picture, so no browser cache can show an old one. */
+export function sliceThumbUrl(sliceId: number, version: string | null): string {
+  return `/api/slices/${sliceId}/thumbnail${version ? `?v=${encodeURIComponent(version)}` : ''}`;
 }
 
 export function photoUrl(assetId: string, size: 'thumbnail' | 'preview' = 'thumbnail'): string {

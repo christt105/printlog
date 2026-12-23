@@ -1,6 +1,6 @@
 const SHELL = 'printlog-shell-v1';
 const API = 'printlog-api-v1';
-const IMAGES = 'printlog-images-v1';
+const IMAGES = 'printlog-images-v2';
 const KEEP = [SHELL, API, IMAGES];
 
 self.addEventListener('install', (event) => {
@@ -39,7 +39,8 @@ async function cacheFirst(request, cacheName) {
   return response;
 }
 
-const IMAGE_PATHS = [/^\/api\/slices\/\d+\/thumbnail$/, /^\/api\/immich\/assets\/[^/]+\/thumbnail$/];
+// Cached for good, so a slice thumbnail only counts when its URL carries the version of the picture.
+const IMAGE_URLS = [/^\/api\/slices\/\d+\/thumbnail\?v=/, /^\/api\/immich\/assets\/[^/]+\/thumbnail(\?|$)/];
 const FILE_PATHS = [/^\/api\/slices\/\d+\/file$/, /^\/api\/model-files\/\d+\/file$/, /^\/api\/immich\/assets\/[^/]+\/original$/];
 
 self.addEventListener('fetch', (event) => {
@@ -48,7 +49,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== location.origin) return;
 
-  if (IMAGE_PATHS.some((re) => re.test(url.pathname))) {
+  if (IMAGE_URLS.some((re) => re.test(url.pathname + url.search))) {
     event.respondWith(cacheFirst(request, IMAGES));
   } else if (FILE_PATHS.some((re) => re.test(url.pathname))) {
     return;
