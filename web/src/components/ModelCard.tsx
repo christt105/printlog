@@ -15,7 +15,7 @@ export function ModelCard({ model, currentYear }: { model: ModelSummary; current
   ];
   return (
     <a class="card item" href={`#/modelo/${model.id}`}>
-      <Thumb sources={model.thumbnailSliceId !== null ? [sliceThumbUrl(model.thumbnailSliceId)] : []} placeholder={ICONS.cube} />
+      <Thumb sources={model.thumbnailSliceId !== null ? [sliceThumbUrl(model.thumbnailSliceId, model.thumbnailVersion)] : []} placeholder={ICONS.cube} />
       <div class="item-body">
         <div class="item-title">{model.name}</div>
         <div class="facts">

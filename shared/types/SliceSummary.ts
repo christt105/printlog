@@ -15,6 +15,8 @@ export interface SliceSummary {
   totalGrams: number | null;
   filamentTypes: string[];
   hasThumbnail: boolean;
+  /** Changes whenever the picture does, to build its URL; null without a thumbnail. */
+  thumbnailVersion: string | null;
   isCalibration: boolean;
   missing: boolean;
   modelId: number | null;

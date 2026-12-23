@@ -30,6 +30,8 @@ export interface SliceDetail {
   printerProfile: string | null;
   processProfile: string | null;
   hasThumbnail: boolean;
+  /** Changes whenever the picture does, to build its URL; null without a thumbnail. */
+  thumbnailVersion: string | null;
   thumbnailWidth: number | null;
   thumbnailHeight: number | null;
   /** The thumbnail was drawn by printlog from the toolpaths because the file has none, or has one that shows an open part closed. */

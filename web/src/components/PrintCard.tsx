@@ -13,7 +13,7 @@ import { Thumb } from './Thumb.tsx';
 export function printImageSources(print: PrintSummary, size: 'thumbnail' | 'preview' = 'thumbnail'): string[] {
   const sources: string[] = [];
   if (print.coverAssetId) sources.push(photoUrl(print.coverAssetId, size));
-  if (print.slice?.hasThumbnail) sources.push(sliceThumbUrl(print.slice.id));
+  if (print.slice?.hasThumbnail) sources.push(sliceThumbUrl(print.slice.id, print.slice.thumbnailVersion));
   return sources;
 }
 

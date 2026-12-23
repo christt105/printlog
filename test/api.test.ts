@@ -195,6 +195,34 @@ describe('slices', () => {
     expect(res.headers.get('etag')).toMatch(/^"[0-9a-f]{64}-r\d+"$/);
   });
 
+  it('gives the same thumbnail version as the ETag everywhere, and a new one whenever the picture changes', async () => {
+    const version = async () => {
+      const res = await app.request(`/api/slices/${ids.soporte}/thumbnail`);
+      const etag = res.headers.get('etag')!.slice(1, -1);
+      const slice = await get(`/api/slices/${ids.soporte}`);
+      const models = await get<any[]>('/api/models');
+      const timeline = await get<any[]>('/api/timeline');
+      expect([
+        slice.thumbnailVersion,
+        slice.model.thumbnailVersion,
+        slice.prints[0].slice.thumbnailVersion,
+        models.find((m) => m.id === ids.soporteModel).thumbnailVersion,
+        timeline.find((i) => i.print?.id === ids.print2).slice.thumbnailVersion,
+      ]).toEqual(Array(5).fill(etag));
+      expect((await app.request(`/api/slices/${ids.soporte}/thumbnail?v=${etag}`)).status).toBe(200);
+      return etag;
+    };
+    const drawn = { width: 1, height: 1, png: Buffer.from([1]) };
+    const embedded = await version();
+    lib.stores.slices.setRenderedThumbnail(ids.soporte!, drawn, 1);
+    const replaced = await version();
+    lib.stores.slices.setRenderedThumbnail(ids.soporte!, drawn, 2);
+    expect(new Set([embedded, replaced, await version()]).size).toBe(3);
+
+    lib.stores.slices.setRenderedThumbnail(ids.soporte!, null, 3);
+    expect(await get(`/api/slices/${ids.soporte}`)).toMatchObject({ hasThumbnail: false, thumbnailVersion: null, model: { thumbnailSliceId: null, thumbnailVersion: null } });
+  });
+
   it('serves the G-code and answers 404 once it is gone', async () => {
     const res = await app.request(`/api/slices/${ids.suelto}/file`);
     expect(res.status).toBe(200);

@@ -65,7 +65,7 @@ export function PrintPage({ id }: { id: number }) {
       ) : (
         print.slice?.hasThumbnail && (
           <div class="hero short">
-            <Thumb sources={[sliceThumbUrl(print.slice.id)]} class="fill" />
+            <Thumb sources={[sliceThumbUrl(print.slice.id, print.slice.thumbnailVersion)]} class="fill" />
           </div>
         )
       )}

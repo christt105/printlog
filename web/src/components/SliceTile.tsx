@@ -8,7 +8,7 @@ import { Thumb } from './Thumb.tsx';
 export function SliceTile({ slice, currentYear }: { slice: SliceSummary; currentYear: string }) {
   return (
     <a class="tile" href={`#/laminado/${slice.id}`}>
-      <Thumb sources={slice.hasThumbnail ? [sliceThumbUrl(slice.id)] : []} class="fill" />
+      <Thumb sources={slice.hasThumbnail ? [sliceThumbUrl(slice.id, slice.thumbnailVersion)] : []} class="fill" />
       <span class="tile-name">{sliceName(slice.fileName)}</span>
       <span class="tile-meta">{[shortDate(slice.slicedAt, currentYear), ...sliceFacts(slice).slice(0, 2)].join(' · ')}</span>
       {(slice.printCount > 0 || slice.missing) && (

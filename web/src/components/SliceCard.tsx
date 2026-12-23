@@ -18,7 +18,7 @@ export function SliceCard({ slice, model, showTime = false }: Props) {
   const facts = sliceFacts(slice);
   return (
     <a class="card item" href={`#/laminado/${slice.id}`}>
-      <Thumb sources={slice.hasThumbnail ? [sliceThumbUrl(slice.id)] : []} />
+      <Thumb sources={slice.hasThumbnail ? [sliceThumbUrl(slice.id, slice.thumbnailVersion)] : []} />
       <div class="item-body">
         <div class="item-title">{sliceName(slice.fileName)}</div>
         {model && <div class="item-sub">{model.name}</div>}

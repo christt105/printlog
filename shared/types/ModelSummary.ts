@@ -21,6 +21,8 @@ export interface ModelSummary {
   archived: boolean;
   /** Most recent slice of the model with a thumbnail, to show as its picture. */
   thumbnailSliceId: number | null;
+  /** Changes whenever the picture does, to build its URL; null without a thumbnail. */
+  thumbnailVersion: string | null;
   /** True when the model has files and all of them are missing from the library. */
   missing: boolean;
 }

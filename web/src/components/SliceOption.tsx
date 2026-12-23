@@ -8,7 +8,7 @@ import { Thumb } from './Thumb.tsx';
 export function SliceOption({ slice, onPick }: { slice: SliceSummary; onPick: (id: number) => void }) {
   return (
     <button type="button" class="pick" onClick={() => onPick(slice.id)}>
-      <Thumb sources={slice.hasThumbnail ? [sliceThumbUrl(slice.id)] : []} />
+      <Thumb sources={slice.hasThumbnail ? [sliceThumbUrl(slice.id, slice.thumbnailVersion)] : []} />
       <span class="item-body">
         <span class="item-title">{sliceName(slice.fileName)}</span>
         <span class="item-sub">{[shortDate(slice.slicedAt), ...sliceFacts(slice)].join(' · ')}</span>

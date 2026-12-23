@@ -45,7 +45,7 @@ export function ModelPickerSheet({ currentModelId, manual, onPick, onClose, busy
           .sort((a, b) => Number(b.id === currentModelId) - Number(a.id === currentModelId) || byActivity(a, b))
           .map((m) => (
             <button key={m.id} class="pick" aria-pressed={m.id === currentModelId} disabled={busy} onClick={() => onPick(m.id)}>
-              <Thumb sources={m.thumbnailSliceId !== null ? [sliceThumbUrl(m.thumbnailSliceId)] : []} placeholder={ICONS.cube} />
+              <Thumb sources={m.thumbnailSliceId !== null ? [sliceThumbUrl(m.thumbnailSliceId, m.thumbnailVersion)] : []} placeholder={ICONS.cube} />
               <span class="item-body">
                 <span class="item-title">{m.name}</span>
                 <span class="item-sub">

@@ -10,6 +10,7 @@ import type { ModelRow } from './ModelRow.ts';
 import type { ModelSummaryRow } from './ModelSummaryRow.ts';
 import { parseJson } from './parseJson.ts';
 import { placeholders } from './placeholders.ts';
+import { thumbnailVersion } from './thumbnailVersion.ts';
 
 const VIEWABLE = [...VIEWABLE_EXTENSIONS].map((e) => `'${e}'`).join(', ');
 
@@ -23,8 +24,12 @@ function summaryColumns(archiveDirs: string[]): string {
   (SELECT MAX(p.started_at) FROM prints p LEFT JOIN slices s ON s.id = p.slice_id WHERE COALESCE(p.model_id, s.model_id) = m.id) AS last_printed_at,
   (SELECT COUNT(*) FROM slices s WHERE s.model_id = m.id AND s.discarded_at IS NULL AND NOT ${archivedSql('s', archiveDirs)}) AS active_slice_count,
   (SELECT MAX(s.sliced_at) FROM slices s WHERE s.model_id = m.id AND s.discarded_at IS NULL AND NOT ${archivedSql('s', archiveDirs)}) AS last_active_slice_at,
-  (SELECT s.id FROM slices s WHERE s.model_id = m.id AND s.thumbnail IS NOT NULL ORDER BY s.thumbnail_render IS NOT NULL AND NOT s.embedded_replaced, s.sliced_at DESC, s.id DESC LIMIT 1) AS thumbnail_slice_id`;
+  t.id AS thumbnail_slice_id, t.hash AS thumbnail_hash, t.thumbnail_render`;
 }
+
+/** The slice whose thumbnail is the picture of the model: embedded ones first, then the most recent. */
+const THUMBNAIL_SLICE = `SELECT s.id FROM slices s WHERE s.model_id = m.id AND s.thumbnail IS NOT NULL
+  ORDER BY s.thumbnail_render IS NOT NULL AND NOT s.embedded_replaced, s.sliced_at DESC, s.id DESC LIMIT 1`;
 
 /** Reads and writes the `models` table. */
 export class ModelStore {
@@ -95,7 +100,7 @@ export class ModelStore {
 
   private summaryRows(where: string, params: SQLInputValue[]): ModelSummaryRow[] {
     return this.db
-      .prepare(`SELECT ${this.summaryColumns} FROM models m WHERE ${where} ORDER BY m.name COLLATE NOCASE, m.id`)
+      .prepare(`SELECT ${this.summaryColumns} FROM models m LEFT JOIN slices t ON t.id = (${THUMBNAIL_SLICE}) WHERE ${where} ORDER BY m.name COLLATE NOCASE, m.id`)
       .all(...params) as unknown as ModelSummaryRow[];
   }
 
@@ -116,6 +121,7 @@ export class ModelStore {
       lastActivityAt: [row.last_printed_at, row.last_active_slice_at].reduce<string | null>((a, b) => (b !== null && (a === null || b > a) ? b : a), null),
       archived: row.archived_at !== null,
       thumbnailSliceId: row.thumbnail_slice_id,
+      thumbnailVersion: row.thumbnail_hash === null ? null : thumbnailVersion(row.thumbnail_hash, row.thumbnail_render),
       missing: row.file_count > 0 && row.present_file_count === 0,
     };
   }

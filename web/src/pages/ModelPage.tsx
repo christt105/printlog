@@ -91,7 +91,7 @@ export function ModelPage({ id }: { id: number }) {
 
       {model.thumbnailSliceId !== null && (
         <div class="hero short">
-          <Thumb sources={[sliceThumbUrl(model.thumbnailSliceId)]} class="fill" alt={model.name} />
+          <Thumb sources={[sliceThumbUrl(model.thumbnailSliceId, model.thumbnailVersion)]} class="fill" alt={model.name} />
         </div>
       )}
 
